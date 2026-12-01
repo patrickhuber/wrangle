@@ -1,7 +1,10 @@
 package config
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 
 	"path/filepath"
@@ -9,77 +12,6 @@ import (
 
 	"github.com/patrickhuber/go-cross/fs"
 )
-
-type FileConfig interface {
-	Read(file string) (Config, error)
-	Write(file string, cfg Config) error
-	WriteIfNotExists(file string, defaultFactory func() Config) error
-	ReadOrCreate(file string, defaultFactory func() Config) (Config, error)
-}
-
-type fileConfig struct {
-	fs fs.FS
-}
-
-// Read implements FileConfig.
-func (fc *fileConfig) Read(file string) (Config, error) {
-	f, err := fc.fs.Open(file)
-	if err != nil {
-		return Config{}, err
-	}
-	defer f.Close()
-
-	e, err := getEncoding(file)
-	if err != nil {
-		return Config{}, err
-	}
-
-	cfg := Config{}
-	err = Decode(e, &cfg, f)
-	return cfg, err
-}
-
-// Write implements FileConfig.
-func (fc *fileConfig) Write(file string, cfg Config) error {
-	f, err := fc.fs.OpenFile(file, os.O_TRUNC|os.O_CREATE|os.O_RDWR, 0644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	e, err := getEncoding(file)
-	if err != nil {
-		return err
-	}
-
-	return Encode(e, f, cfg)
-}
-
-// WriteIfNotExists implements FileConfig.
-func (fc *fileConfig) WriteIfNotExists(file string, defaultFactory func() Config) error {
-	exists, err := fc.fs.Exists(file)
-	if err != nil {
-		return err
-	}
-	if exists {
-		return nil
-	}
-	return fc.Write(file, defaultFactory())
-}
-
-func (fc *fileConfig) ReadOrCreate(file string, defaultFactory func() Config) (Config, error) {
-	err := fc.WriteIfNotExists(file, defaultFactory)
-	if err != nil {
-		return Config{}, err
-	}
-	return fc.Read(file)
-}
-
-func NewFileConfig(fs fs.FS) FileConfig {
-	return &fileConfig{
-		fs: fs,
-	}
-}
 
 func ReadFile(fs fs.FS, file string) (Config, error) {
 	f, err := fs.Open(file)
@@ -98,27 +30,28 @@ func ReadFile(fs fs.FS, file string) (Config, error) {
 	return cfg, err
 }
 
-func ReadOrCreateFile(fs fs.FS, file string, defaultFactory func() (Config, error)) (Config, error) {
-	err := WriteFileIfNotExists(fs, file, defaultFactory)
-	if err != nil {
-		return Config{}, err
-	}
-	return ReadFile(fs, file)
+func WriteFile(fs fs.FS, file string, cfg Config) error {
+	return writeFile(fs, file, cfg, os.O_TRUNC|os.O_CREATE|os.O_WRONLY)
 }
 
-func WriteFile(fs fs.FS, file string, cfg Config) error {
-	f, err := fs.OpenFile(file, os.O_TRUNC|os.O_CREATE|os.O_RDWR, 0644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
+func writeFile(fs fs.FS, file string, cfg Config, flags int) error {
 	e, err := getEncoding(file)
 	if err != nil {
 		return err
 	}
-
-	return Encode(e, f, cfg)
+	var data bytes.Buffer
+	if err := Encode(e, &data, cfg); err != nil {
+		return err
+	}
+	f, err := fs.OpenFile(file, flags, 0644)
+	if err != nil {
+		if flags&os.O_EXCL != 0 && errors.Is(err, os.ErrExist) {
+			return nil
+		}
+		return err
+	}
+	_, writeErr := io.Copy(f, &data)
+	return errors.Join(writeErr, f.Close())
 }
 
 func WriteFileIfNotExists(fs fs.FS, file string, defaultFactory func() (Config, error)) error {
@@ -133,7 +66,7 @@ func WriteFileIfNotExists(fs fs.FS, file string, defaultFactory func() (Config, 
 	if err != nil {
 		return err
 	}
-	return WriteFile(fs, file, cfg)
+	return writeFile(fs, file, cfg, os.O_CREATE|os.O_EXCL|os.O_WRONLY)
 }
 
 func getEncoding(file string) (Encoding, error) {

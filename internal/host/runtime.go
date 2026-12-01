@@ -3,7 +3,6 @@ package host
 import (
 	"fmt"
 
-	goconfig "github.com/patrickhuber/go-config"
 	"github.com/patrickhuber/go-di"
 	"github.com/patrickhuber/go-log"
 	"github.com/patrickhuber/go-shellhook"
@@ -72,9 +71,9 @@ func New() Host {
 	di.RegisterInstance(container, target.FS())
 
 	// configuration
-	container.RegisterConstructor(goconfig.DefaultGlobResolver)
 	container.RegisterConstructor(config.NewSystemDefaultProvider)
-	container.RegisterConstructor(config.NewDefaultService)
+	container.RegisterConstructor(config.NewRepository)
+	container.RegisterConstructor(config.NewService)
 
 	// actions
 	container.RegisterConstructor(archive.NewFactory)
@@ -94,11 +93,9 @@ func New() Host {
 	container.RegisterConstructor(feed.NewUpdatePackages)
 
 	// initialize
-	container.RegisterConstructor(initialize.NewConfiguration)
 	container.RegisterConstructor(initialize.NewService)
 
 	// bootstrap
-	container.RegisterConstructor(bootstrap.NewConfiguration)
 	container.RegisterConstructor(bootstrap.NewService)
 
 	// upgrades

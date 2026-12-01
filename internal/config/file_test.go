@@ -6,241 +6,19 @@ import (
 
 	"github.com/patrickhuber/go-cross"
 	"github.com/patrickhuber/go-cross/arch"
+	crossfs "github.com/patrickhuber/go-cross/fs"
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/stretchr/testify/require"
 
 	"github.com/patrickhuber/wrangle/internal/config"
 )
 
-func TestFileConfig(t *testing.T) {
-	t.Run("can write and read yaml file", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
+type staleExistenceFS struct {
+	crossfs.FS
+}
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Environment: map[string]string{
-					"TEST": "value",
-				},
-				Feeds: []config.Feed{
-					{
-						Name: "test",
-						Type: "fs",
-						URI:  "/tmp/test",
-					},
-				},
-			},
-		}
-
-		filePath := "/tmp/config.yml"
-		err := fileConfig.Write(filePath, cfg)
-		require.NoError(t, err)
-
-		readCfg, err := fileConfig.Read(filePath)
-		require.NoError(t, err)
-		require.Equal(t, cfg.ApiVersion, readCfg.ApiVersion)
-		require.Equal(t, cfg.Kind, readCfg.Kind)
-		require.Equal(t, cfg.Spec.Environment, readCfg.Spec.Environment)
-		require.Equal(t, len(cfg.Spec.Feeds), len(readCfg.Spec.Feeds))
-		require.Equal(t, cfg.Spec.Feeds[0].Name, readCfg.Spec.Feeds[0].Name)
-	})
-
-	t.Run("can write and read json file", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
-
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Environment: map[string]string{
-					"TEST": "value",
-				},
-				Stores: []config.Store{
-					{
-						Name: "test-store",
-						Type: "memory",
-						Properties: map[string]any{
-							"key": "value",
-						},
-					},
-				},
-			},
-		}
-
-		filePath := "/tmp/config.json"
-		err := fileConfig.Write(filePath, cfg)
-		require.NoError(t, err)
-
-		readCfg, err := fileConfig.Read(filePath)
-		require.NoError(t, err)
-		require.Equal(t, cfg.ApiVersion, readCfg.ApiVersion)
-		require.Equal(t, cfg.Kind, readCfg.Kind)
-		require.Equal(t, cfg.Spec.Environment, readCfg.Spec.Environment)
-		require.Equal(t, len(cfg.Spec.Stores), len(readCfg.Spec.Stores))
-		require.Equal(t, cfg.Spec.Stores[0].Name, readCfg.Spec.Stores[0].Name)
-	})
-
-	t.Run("write if not exists creates file when it doesn't exist", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
-
-		filePath := "/tmp/new_config.yml"
-		defaultFactory := func() config.Config {
-			return config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
-				Spec: config.Spec{
-					Environment: map[string]string{
-						"DEFAULT": "value",
-					},
-				},
-			}
-		}
-
-		err := fileConfig.WriteIfNotExists(filePath, defaultFactory)
-		require.NoError(t, err)
-
-		exists, err := fs.Exists(filePath)
-		require.NoError(t, err)
-		require.True(t, exists)
-
-		readCfg, err := fileConfig.Read(filePath)
-		require.NoError(t, err)
-		require.Equal(t, config.ApiVersion, readCfg.ApiVersion)
-		require.Equal(t, "value", readCfg.Spec.Environment["DEFAULT"])
-	})
-
-	t.Run("write if not exists doesn't overwrite existing file", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
-
-		filePath := "/tmp/existing_config.yml"
-		originalCfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Environment: map[string]string{
-					"ORIGINAL": "value",
-				},
-			},
-		}
-
-		// Write original file
-		err := fileConfig.Write(filePath, originalCfg)
-		require.NoError(t, err)
-
-		// Try to write with default factory
-		defaultFactory := func() config.Config {
-			return config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
-				Spec: config.Spec{
-					Environment: map[string]string{
-						"DEFAULT": "value",
-					},
-				},
-			}
-		}
-
-		err = fileConfig.WriteIfNotExists(filePath, defaultFactory)
-		require.NoError(t, err)
-
-		// Verify original content is preserved
-		readCfg, err := fileConfig.Read(filePath)
-		require.NoError(t, err)
-		require.Equal(t, "value", readCfg.Spec.Environment["ORIGINAL"])
-		require.NotContains(t, readCfg.Spec.Environment, "DEFAULT")
-	})
-
-	t.Run("read or create creates file when it doesn't exist", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
-
-		filePath := "/tmp/read_or_create.yml"
-		defaultFactory := func() config.Config {
-			return config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
-				Spec: config.Spec{
-					Environment: map[string]string{
-						"CREATED": "value",
-					},
-				},
-			}
-		}
-
-		readCfg, err := fileConfig.ReadOrCreate(filePath, defaultFactory)
-		require.NoError(t, err)
-		require.Equal(t, config.ApiVersion, readCfg.ApiVersion)
-		require.Equal(t, "value", readCfg.Spec.Environment["CREATED"])
-
-		// Verify file was created
-		exists, err := fs.Exists(filePath)
-		require.NoError(t, err)
-		require.True(t, exists)
-	})
-
-	t.Run("read or create reads existing file", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
-
-		filePath := "/tmp/existing_read_or_create.yml"
-		originalCfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Environment: map[string]string{
-					"EXISTING": "value",
-				},
-			},
-		}
-
-		// Write original file
-		err := fileConfig.Write(filePath, originalCfg)
-		require.NoError(t, err)
-
-		defaultFactory := func() config.Config {
-			return config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
-				Spec: config.Spec{
-					Environment: map[string]string{
-						"DEFAULT": "value",
-					},
-				},
-			}
-		}
-
-		readCfg, err := fileConfig.ReadOrCreate(filePath, defaultFactory)
-		require.NoError(t, err)
-		require.Equal(t, "value", readCfg.Spec.Environment["EXISTING"])
-		require.NotContains(t, readCfg.Spec.Environment, "DEFAULT")
-	})
-
-	t.Run("returns error for unsupported file extension", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
-
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-		}
-
-		filePath := "/tmp/config.txt"
-		err := fileConfig.Write(filePath, cfg)
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "unable to determine encoding")
-	})
+func (s staleExistenceFS) Exists(string) (bool, error) {
+	return false, nil
 }
 
 func TestReadFile(t *testing.T) {
@@ -417,72 +195,18 @@ func TestWriteFileIfNotExists(t *testing.T) {
 		require.Equal(t, "value", readCfg.Spec.Environment["ORIGINAL"])
 		require.NotContains(t, readCfg.Spec.Environment, "DEFAULT")
 	})
-}
 
-func TestReadOrCreateFile(t *testing.T) {
-	t.Run("creates and reads file when it doesn't exist", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-
-		filePath := "/tmp/read_or_create_file.yml"
-		defaultFactory := func() (config.Config, error) {
-			return config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
-				Spec: config.Spec{
-					Environment: map[string]string{
-						"CREATED": "value",
-					},
-				},
-			}, nil
-		}
-
-		readCfg, err := config.ReadOrCreateFile(fs, filePath, defaultFactory)
+	t.Run("does not overwrite a file created after the existence check", func(t *testing.T) {
+		filesystem := crossfs.New()
+		file := filepath.Join(t.TempDir(), "config.json")
+		require.NoError(t, config.WriteFile(filesystem, file, config.Config{Kind: "original"}))
+		err := config.WriteFileIfNotExists(staleExistenceFS{filesystem}, file, func() (config.Config, error) {
+			return config.Config{Kind: "replacement"}, nil
+		})
 		require.NoError(t, err)
-		require.Equal(t, config.ApiVersion, readCfg.ApiVersion)
-		require.Equal(t, "value", readCfg.Spec.Environment["CREATED"])
-
-		// Verify file was created
-		exists, err := fs.Exists(filePath)
+		cfg, err := config.ReadFile(filesystem, file)
 		require.NoError(t, err)
-		require.True(t, exists)
-	})
-
-	t.Run("reads existing file", func(t *testing.T) {
-		h := cross.NewTest(platform.Linux, arch.AMD64)
-		fs := h.FS()
-
-		filePath := "/tmp/existing_read_or_create_file.yml"
-		originalCfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Environment: map[string]string{
-					"EXISTING": "value",
-				},
-			},
-		}
-
-		// Write original file
-		err := config.WriteFile(fs, filePath, originalCfg)
-		require.NoError(t, err)
-
-		defaultFactory := func() (config.Config, error) {
-			return config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
-				Spec: config.Spec{
-					Environment: map[string]string{
-						"DEFAULT": "value",
-					},
-				},
-			}, nil
-		}
-
-		readCfg, err := config.ReadOrCreateFile(fs, filePath, defaultFactory)
-		require.NoError(t, err)
-		require.Equal(t, "value", readCfg.Spec.Environment["EXISTING"])
-		require.NotContains(t, readCfg.Spec.Environment, "DEFAULT")
+		require.Equal(t, "original", cfg.Kind)
 	})
 }
 
@@ -571,7 +295,6 @@ func TestVariables(t *testing.T) {
 	t.Run("can write and read config with certificate variable", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
 
 		cfg := config.Config{
 			ApiVersion: config.ApiVersion,
@@ -595,10 +318,10 @@ func TestVariables(t *testing.T) {
 		}
 
 		filePath := "/tmp/config_cert.yml"
-		err := fileConfig.Write(filePath, cfg)
+		err := config.WriteFile(fs, filePath, cfg)
 		require.NoError(t, err)
 
-		readCfg, err := fileConfig.Read(filePath)
+		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "my-cert", readCfg.Spec.Variables[0].Name)
@@ -609,7 +332,6 @@ func TestVariables(t *testing.T) {
 	t.Run("can write and read config with password variable", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
 
 		cfg := config.Config{
 			ApiVersion: config.ApiVersion,
@@ -628,10 +350,10 @@ func TestVariables(t *testing.T) {
 		}
 
 		filePath := "/tmp/config_password.yml"
-		err := fileConfig.Write(filePath, cfg)
+		err := config.WriteFile(fs, filePath, cfg)
 		require.NoError(t, err)
 
-		readCfg, err := fileConfig.Read(filePath)
+		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "my-password", readCfg.Spec.Variables[0].Name)
@@ -642,7 +364,6 @@ func TestVariables(t *testing.T) {
 	t.Run("can write and read config with rsa variable", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
 
 		cfg := config.Config{
 			ApiVersion: config.ApiVersion,
@@ -661,10 +382,10 @@ func TestVariables(t *testing.T) {
 		}
 
 		filePath := "/tmp/config_rsa.yml"
-		err := fileConfig.Write(filePath, cfg)
+		err := config.WriteFile(fs, filePath, cfg)
 		require.NoError(t, err)
 
-		readCfg, err := fileConfig.Read(filePath)
+		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "my-rsa-key", readCfg.Spec.Variables[0].Name)
@@ -675,7 +396,6 @@ func TestVariables(t *testing.T) {
 	t.Run("can write and read config with ssh variable", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
 
 		cfg := config.Config{
 			ApiVersion: config.ApiVersion,
@@ -694,10 +414,10 @@ func TestVariables(t *testing.T) {
 		}
 
 		filePath := "/tmp/config_ssh.yml"
-		err := fileConfig.Write(filePath, cfg)
+		err := config.WriteFile(fs, filePath, cfg)
 		require.NoError(t, err)
 
-		readCfg, err := fileConfig.Read(filePath)
+		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "my-ssh-key", readCfg.Spec.Variables[0].Name)
@@ -708,7 +428,6 @@ func TestVariables(t *testing.T) {
 	t.Run("can write and read config with multiple variables", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
 
 		cfg := config.Config{
 			ApiVersion: config.ApiVersion,
@@ -742,10 +461,10 @@ func TestVariables(t *testing.T) {
 		}
 
 		filePath := "/tmp/config_multi.yml"
-		err := fileConfig.Write(filePath, cfg)
+		err := config.WriteFile(fs, filePath, cfg)
 		require.NoError(t, err)
 
-		readCfg, err := fileConfig.Read(filePath)
+		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 3)
 		require.Equal(t, "ca-cert", readCfg.Spec.Variables[0].Name)
@@ -756,7 +475,6 @@ func TestVariables(t *testing.T) {
 	t.Run("can write and read config with certificate variable using ca reference", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
 
 		cfg := config.Config{
 			ApiVersion: config.ApiVersion,
@@ -775,8 +493,8 @@ func TestVariables(t *testing.T) {
 						Name: "server-cert",
 						Type: config.VariableTypeCertificate,
 						Options: map[string]any{
-							"ca":                "root-ca",
-							"common_name":       "server.example.com",
+							"ca":                 "root-ca",
+							"common_name":        "server.example.com",
 							"extended_key_usage": []any{"server_auth"},
 						},
 					},
@@ -785,10 +503,10 @@ func TestVariables(t *testing.T) {
 		}
 
 		filePath := "/tmp/config_ca_ref.yml"
-		err := fileConfig.Write(filePath, cfg)
+		err := config.WriteFile(fs, filePath, cfg)
 		require.NoError(t, err)
 
-		readCfg, err := fileConfig.Read(filePath)
+		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 2)
 		// Verify the root CA variable
@@ -804,7 +522,6 @@ func TestVariables(t *testing.T) {
 	t.Run("can write and read config with json format", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
-		fileConfig := config.NewFileConfig(fs)
 
 		cfg := config.Config{
 			ApiVersion: config.ApiVersion,
@@ -823,10 +540,10 @@ func TestVariables(t *testing.T) {
 		}
 
 		filePath := "/tmp/config_variables.json"
-		err := fileConfig.Write(filePath, cfg)
+		err := config.WriteFile(fs, filePath, cfg)
 		require.NoError(t, err)
 
-		readCfg, err := fileConfig.Read(filePath)
+		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "json-password", readCfg.Spec.Variables[0].Name)

@@ -16,7 +16,7 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.4.0
 	github.com/google/go-github/v62 v62.0.0
 	github.com/hashicorp/vault/api v1.22.0
-	github.com/patrickhuber/go-config v0.6.3
+	github.com/joho/godotenv v1.5.1
 	github.com/patrickhuber/go-cross v0.0.6
 	github.com/patrickhuber/go-dataptr v0.1.9
 	github.com/patrickhuber/go-di v0.5.5
@@ -119,7 +119,6 @@ require (
 	github.com/gsterjov/go-libsecret v0.0.0-20161001094733-a6f4afe4910c // indirect
 	github.com/huandu/xstrings v1.5.0 // indirect
 	github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99 // indirect
-	github.com/joho/godotenv v1.5.1 // indirect
 	github.com/kevinburke/ssh_config v1.2.0 // indirect
 	github.com/kylelemons/godebug v1.1.0 // indirect
 	github.com/mitchellh/copystructure v1.2.0 // indirect

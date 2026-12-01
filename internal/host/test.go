@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"strings"
 
-	goconfig "github.com/patrickhuber/go-config"
 	"github.com/patrickhuber/go-cross"
 	"github.com/patrickhuber/go-cross/arch"
 	"github.com/patrickhuber/go-cross/os"
@@ -78,9 +77,9 @@ func NewTest(plat platform.Platform, vars map[string]string, args []string) Host
 	di.RegisterInstance(container, config.NewMockCliContext(map[string]string{}))
 
 	// configuration
-	container.RegisterConstructor(goconfig.DefaultGlobResolver)
 	container.RegisterConstructor(config.NewTestSystemDefaultProvider)
-	container.RegisterConstructor(config.NewTestService)
+	container.RegisterConstructor(config.NewRepository)
+	container.RegisterConstructor(config.NewService)
 
 	// feeds
 	container.RegisterConstructor(t.newFeedProvider)
@@ -100,11 +99,9 @@ func NewTest(plat platform.Platform, vars map[string]string, args []string) Host
 
 	// initialize
 	container.RegisterConstructor(initialize.NewService)
-	container.RegisterConstructor(initialize.NewTestConfiguration)
 
 	// bootstrap
 	container.RegisterConstructor(bootstrap.NewService)
-	container.RegisterConstructor(bootstrap.NewTestConfiguration)
 
 	// upgrades
 	container.RegisterConstructor(oldfile.NewManager)

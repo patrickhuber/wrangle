@@ -20,6 +20,19 @@ type Config struct {
 	Spec       Spec   `json:"spec" yaml:"spec" toml:"spec" mapstructure:"spec"`
 }
 
+func Empty() Config {
+	return Config{
+		ApiVersion: ApiVersion,
+		Kind:       Kind,
+		Spec: Spec{
+			Feeds:       []Feed{},
+			Stores:      []Store{},
+			Environment: map[string]string{},
+			Packages:    []Package{},
+		},
+	}
+}
+
 type Spec struct {
 	Feeds       []Feed            `json:"feeds" yaml:"feeds" toml:"feeds" mapstructure:"feeds"`
 	Stores      []Store           `json:"stores" yaml:"stores" toml:"stores" mapstructure:"stores"`

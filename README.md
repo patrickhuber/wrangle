@@ -170,6 +170,39 @@ To restore packages from the configuration file, run:
 wrangle package restore
 ```
 
+## Configuration sources
+
+`wrangle bootstrap` creates the system and user configuration files if they
+are missing; it does not overwrite existing files or install project-local
+packages. Normal configuration loading is read-only and requires both files.
+
+Wrangle loads the system file, the user file, and then every matching local
+file from the current directory upward, excluding the filesystem root
+(nearest directory first). Files in the same directory are loaded by name.
+Run `wrangle config sources` to see the paths and whether each file exists,
+without displaying their contents.
+
+For conflicting `spec.env` keys, the first loaded file wins. Lists of feeds,
+stores, packages, and variables are concatenated in reverse loading order;
+entries with the same name are not deduplicated. This preserves the existing
+merge ordering. Previously, a type mismatch could silently drop values or
+entire lists from some sources; these values now participate in the merge.
+
+Runtime paths are resolved separately from `spec.env`. Explicit global flags
+take precedence over their corresponding `WRANGLE_*` environment variables,
+which take precedence over defaults. `--root` / `WRANGLE_ROOT` also determines
+the default bin, packages, and system-config paths unless those paths are
+individually overridden. The effective paths are still included in the shell
+environment exported by Wrangle.
+
+| Global flag | Environment variable | Purpose |
+| ----------- | -------------------- | ------- |
+| `--root` | `WRANGLE_ROOT` | Root directory |
+| `--bin` | `WRANGLE_BIN` | Executable directory |
+| `--packages` | `WRANGLE_PACKAGES` | Installed packages directory |
+| `--system` | `WRANGLE_SYSTEM_CONFIG` | System configuration file |
+| `--user` | `WRANGLE_USER_CONFIG` | User configuration file |
+
 ## Shell Integration
 
 Wrangle can integrate into your shell to enable environment variable injection. 

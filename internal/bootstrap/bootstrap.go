@@ -13,9 +13,10 @@ import (
 
 type service struct {
 	install       install.Service
-	configuration Configuration   `inject:"bootstrap"`
-	logger        log.Logger      `inject:"logger"`
-	fs            fs.FS           `inject:"fs"`
+	configuration *config.Repository
+	defaults      config.SystemDefaultProvider
+	logger        log.Logger        `inject:"logger"`
+	fs            fs.FS             `inject:"fs"`
 	path          filepath.Provider `inject:"filepath"`
 }
 
@@ -29,13 +30,15 @@ type Service interface {
 
 func NewService(
 	install install.Service,
-	configuration Configuration,
+	configuration *config.Repository,
+	defaults config.SystemDefaultProvider,
 	logger log.Logger,
 	fs fs.FS,
 	path filepath.Provider) Service {
 	return &service{
 		install:       install,
 		configuration: configuration,
+		defaults:      defaults,
 		logger:        logger,
 		fs:            fs,
 		path:          path,
@@ -53,7 +56,27 @@ func (b *service) Execute(r *Request) error {
 
 	b.logger.Debugln("bootstrap")
 
-	cfg, err := b.configuration.Get()
+	options, err := b.configuration.Options()
+	if err != nil {
+		return err
+	}
+	for _, file := range []string{options.SystemFile, options.UserFile} {
+		if err := b.fs.MkdirAll(b.path.Dir(file), 0755); err != nil {
+			return fmt.Errorf("create configuration directory for %q: %w", file, err)
+		}
+	}
+	if err := config.WriteFileIfNotExists(b.fs, options.SystemFile, func() (config.Config, error) {
+		return b.defaults.GetDefault(options.Root), nil
+	}); err != nil {
+		return fmt.Errorf("create system configuration: %w", err)
+	}
+	if err := config.WriteFileIfNotExists(b.fs, options.UserFile, func() (config.Config, error) {
+		return config.Empty(), nil
+	}); err != nil {
+		return fmt.Errorf("create user configuration: %w", err)
+	}
+
+	cfg, err := b.configuration.LoadBase()
 	if err != nil {
 		return err
 	}

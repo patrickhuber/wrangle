@@ -36,7 +36,8 @@ func TestConfigScopes(t *testing.T) {
 				require.NoError(t, fs.MkdirAll(path.Dir(file), 0755))
 				require.NoError(t, config.WriteFile(fs, file, config.Config{ApiVersion: config.ApiVersion, Kind: config.Kind}))
 			}
-			service := add.NewService(fs, target.OS(), path, log.Memory(), target.Env(), config.NewMockCliContext(nil), config.NewTestSystemDefaultProvider(path))
+			repository := config.NewRepository(target.Env(), fs, path, target.OS(), config.NewMockCliContext(nil))
+			service := add.NewService(fs, path, log.Memory(), repository)
 			check := func(file, name, version string) {
 				t.Helper()
 				cfg, err := config.ReadFile(fs, file)
@@ -73,7 +74,8 @@ func TestAmbiguousLocalConfig(t *testing.T) {
 	for _, name := range []string{".wrangle.toml", ".wrangle.yml"} {
 		require.NoError(t, config.WriteFile(target.FS(), target.Path().Join(work, name), config.Config{}))
 	}
-	service := add.NewService(target.FS(), target.OS(), target.Path(), log.Memory(), target.Env(), config.NewMockCliContext(nil), config.NewTestSystemDefaultProvider(target.Path()))
+	repository := config.NewRepository(target.Env(), target.FS(), target.Path(), target.OS(), config.NewMockCliContext(nil))
+	service := add.NewService(target.FS(), target.Path(), log.Memory(), repository)
 	require.ErrorContains(t, service.Execute(&add.Request{Package: "test"}), "multiple local config files")
 	require.ErrorContains(t, service.Execute(&add.Request{Package: "test", Scope: "invalid"}), "invalid scope")
 }

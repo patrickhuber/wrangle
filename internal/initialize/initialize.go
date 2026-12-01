@@ -50,15 +50,5 @@ func (i *service) Execute(r *Request) error {
 		}
 		i.logger.Infof("force == true, overwriting '%s'")
 	}
-	cfg := config.Config{
-		ApiVersion: config.ApiVersion,
-		Kind:       config.Kind,
-		Spec: config.Spec{
-			Feeds:       []config.Feed{},
-			Stores:      []config.Store{},
-			Environment: map[string]string{},
-			Packages:    []config.Package{},
-		},
-	}
-	return config.WriteFile(i.fs, localWrangleFile, cfg)
+	return config.WriteFile(i.fs, localWrangleFile, config.Empty())
 }
