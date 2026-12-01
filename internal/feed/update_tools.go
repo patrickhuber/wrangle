@@ -15,6 +15,7 @@ import (
 // UpdateToolsRequest contains options for the feed update command
 type UpdateToolsRequest struct {
 	Directory string
+	Tool      string
 }
 
 // UpdateToolsResponse contains the result of updating feed tools
@@ -49,7 +50,7 @@ func (u *updateTools) Execute(r *UpdateToolsRequest) (*UpdateToolsResponse, erro
 		return nil, err
 	}
 
-	updated, err := u.updateFeed(feedSvc)
+	updated, err := u.updateFeed(feedSvc, r.Tool)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +58,7 @@ func (u *updateTools) Execute(r *UpdateToolsRequest) (*UpdateToolsResponse, erro
 	return &UpdateToolsResponse{Updated: updated}, nil
 }
 
-func (u *updateTools) updateFeed(feedSvc Service) (int, error) {
+func (u *updateTools) updateFeed(feedSvc Service, name string) (int, error) {
 	items, err := feedSvc.List(&ListRequest{
 		AllowMissingState:        true,
 		SkipToolVersions:         true,
@@ -68,12 +69,20 @@ func (u *updateTools) updateFeed(feedSvc Service) (int, error) {
 	}
 
 	updated := 0
+	found := false
 	for _, item := range items.Items {
+		if name != "" && item.Tool.Name != name {
+			continue
+		}
+		found = true
 		n, err := u.updateItem(feedSvc, item)
 		if err != nil {
 			return updated, err
 		}
 		updated += n
+	}
+	if name != "" && !found {
+		return updated, fmt.Errorf("feed tool %q not found or has no resource configuration", name)
 	}
 	return updated, nil
 }

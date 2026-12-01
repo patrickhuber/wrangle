@@ -2,6 +2,7 @@ package commands_test
 
 import (
 	"errors"
+	"io"
 	"testing"
 
 	"github.com/patrickhuber/go-cross/filepath"
@@ -13,14 +14,45 @@ import (
 	"github.com/patrickhuber/wrangle/internal/bootstrap"
 	"github.com/patrickhuber/wrangle/internal/commands"
 	"github.com/patrickhuber/wrangle/internal/config"
+	"github.com/patrickhuber/wrangle/internal/global"
 	"github.com/patrickhuber/wrangle/internal/host"
 	"github.com/patrickhuber/wrangle/internal/install"
 	"github.com/stretchr/testify/require"
+	"github.com/urfave/cli/v2"
 )
 
 type fakeInstaller struct {
 	called bool
 	err    error
+}
+
+func TestToolAddAndInstallRequireNameFlag(t *testing.T) {
+	h := host.NewTest(platform.Linux, nil, nil)
+	defer h.Close()
+	container := h.Container()
+	bootstrapService, err := di.Resolve[bootstrap.Service](container)
+	require.NoError(t, err)
+	require.NoError(t, bootstrapService.Execute(&bootstrap.Request{}))
+
+	run := func(args ...string) error {
+		app := cli.NewApp()
+		app.Writer = io.Discard
+		app.ErrWriter = io.Discard
+		app.ExitErrHandler = func(*cli.Context, error) {}
+		app.Metadata = map[string]any{global.MetadataDependencyInjection: container}
+		app.Commands = []*cli.Command{commands.Tool}
+		return app.Run(append([]string{"wrangle", "tool"}, args...))
+	}
+
+	for _, action := range []string{"add", "install"} {
+		t.Run(action, func(t *testing.T) {
+			require.Error(t, run(action))
+			require.Error(t, run(action, "test"))
+			require.ErrorContains(t, run(action, "--name", "test", "extra"), "does not accept positional arguments")
+			require.ErrorContains(t, run(action, "--name", " "), "tool name is required")
+			require.NoError(t, run(action, "--name", "test"))
+		})
+	}
 }
 
 func TestInstallAlreadyInstalledWithScope(t *testing.T) {

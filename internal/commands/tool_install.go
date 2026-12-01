@@ -18,6 +18,7 @@ var ToolInstall = &cli.Command{
 	Description: "Installs the specified tool",
 	Usage:       "install the specified tool",
 	Flags: []cli.Flag{
+		&cli.StringFlag{Name: "name", Usage: "tool name", Required: true},
 		&cli.StringFlag{
 			Name:    "version",
 			Aliases: []string{"v"},
@@ -44,7 +45,7 @@ type ToolInstallCommand struct {
 }
 
 type ToolInstallOptions struct {
-	Tool    string `position:"0"`
+	Tool    string `flag:"name"`
 	Version string `flag:"version"`
 	Force   bool   `flag:"force"`
 	Scope   string `flag:"scope"`
@@ -72,9 +73,9 @@ func (cmd *ToolInstallCommand) Execute() error {
 
 func ToolInstallAction(ctx *cli.Context) error {
 
-	tool := ctx.Args().First()
-	if len(tool) == 0 {
-		return fmt.Errorf("tool name is required")
+	tool, err := optionOnlyName(ctx)
+	if err != nil {
+		return err
 	}
 
 	resolver, err := app.GetResolver(ctx)

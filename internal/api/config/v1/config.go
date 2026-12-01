@@ -106,6 +106,8 @@ Supported types (based on BOSH variable types https://bosh.io/docs/variable-type
 	type: ssh
 	options:
 		comment: {comment}                 // comment for the SSH key (optional)
+
+	type: secret
 */
 type Variable struct {
 	// the name of the variable

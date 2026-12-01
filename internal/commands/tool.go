@@ -7,5 +7,5 @@ var Tool = &cli.Command{
 	Name:        "tool",
 	Description: "manage tools",
 	Usage:       "manage tools",
-	Subcommands: []*cli.Command{ToolList, ToolInstall, ToolRestore, ToolAdd},
+	Subcommands: append(resourceCommands("tool"), ToolSearch, ToolInstall, ToolRestore, ToolAdd),
 }

@@ -110,8 +110,10 @@ func main() {
 	// register
 	app.Commands = []*cli.Command{
 		commands.Bootstrap,
+		commands.Init,
 		commands.Tool,
 		commands.Feed,
+		commands.Vault,
 		commands.Variable,
 		commands.Secret,
 		commands.Config,

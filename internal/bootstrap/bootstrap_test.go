@@ -75,11 +75,14 @@ func TestBootstrapCreatesOnlyMissingFiles(t *testing.T) {
 	working, err := opsys.WorkingDirectory()
 	require.NoError(t, err)
 	local := configv1.Empty()
-	local.Spec.Tools = []configv1.Tool{{Name: "not-in-the-feed", Version: "latest"}}
+	local.Spec.Tools = []configv1.Tool{{Name: "test", Version: "1.0.0"}}
 	require.NoError(t, config.WriteFile(filesystem, paths.Join(working, ".wrangle.yml"), local))
 	svc, err := di.Resolve[bootstrap.Service](container)
 	require.NoError(t, err)
 	require.NoError(t, svc.Execute(&bootstrap.Request{}))
+	installed, err := filesystem.Exists("/custom-wrangle/tools/test/1.0.0/test")
+	require.NoError(t, err)
+	require.True(t, installed)
 
 	user, err := config.ReadFile(filesystem, options.UserFile)
 	require.NoError(t, err)

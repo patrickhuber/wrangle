@@ -23,7 +23,7 @@ func TestToolAddCLI(t *testing.T) {
 	app := cli.NewApp()
 	app.Metadata = map[string]any{global.MetadataDependencyInjection: container}
 	app.Commands = []*cli.Command{commands.Tool}
-	require.NoError(t, app.Run([]string{"wrangle", "tool", "add", "--scope", "local", "jq"}))
+	require.NoError(t, app.Run([]string{"wrangle", "tool", "add", "--scope", "local", "--name", "jq"}))
 
 	filesystem, err := di.Resolve[fs.FS](container)
 	require.NoError(t, err)

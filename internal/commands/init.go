@@ -10,10 +10,10 @@ import (
 )
 
 // initialize subcommand
-var ConfigInitialize = &cli.Command{
+var Init = &cli.Command{
 	Name:    "initialize",
 	Aliases: []string{"init"},
-	Action:  ConfigInitializeAction,
+	Action:  InitAction,
 	Flags: []cli.Flag{
 		&cli.BoolFlag{
 			Name:    "force",
@@ -25,23 +25,23 @@ var ConfigInitialize = &cli.Command{
 	Usage:       "initialize local configuration in the current directory",
 }
 
-type ConfigInitializeCommand struct {
+type InitCommand struct {
 	Initialize initialize.Service `inject:""`
-	Options    ConfigInitializeOptions
+	Options    InitOptions
 }
 
-type ConfigInitializeOptions struct {
+type InitOptions struct {
 	Force bool `flag:"force"`
 }
 
-func ConfigInitializeAction(ctx *cli.Context) error {
+func InitAction(ctx *cli.Context) error {
 	resolver, err := app.GetResolver(ctx)
 	if err != nil {
 		return fmt.Errorf("invalid initialize command configuration. %w", err)
 	}
 
-	cmd := &ConfigInitializeCommand{
-		Options: ConfigInitializeOptions{
+	cmd := &InitCommand{
+		Options: InitOptions{
 			Force: ctx.Bool("force"),
 		},
 	}
@@ -52,7 +52,7 @@ func ConfigInitializeAction(ctx *cli.Context) error {
 	return cmd.Execute()
 }
 
-func (cmd *ConfigInitializeCommand) Execute() error {
+func (cmd *InitCommand) Execute() error {
 	req := &initialize.Request{
 		Force: cmd.Options.Force,
 	}

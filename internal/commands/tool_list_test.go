@@ -22,8 +22,8 @@ func TestListTools(t *testing.T) {
 	err = bootstrapService.Execute(&bootstrap.Request{})
 	require.NoError(t, err)
 
-	cmd := &commands.ToolListCommand{
-		Options: &commands.ToolListOptions{
+	cmd := &commands.ToolSearchCommand{
+		Options: &commands.ToolSearchOptions{
 			Output: ".",
 		},
 	}

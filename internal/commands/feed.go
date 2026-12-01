@@ -7,5 +7,5 @@ var Feed = &cli.Command{
 	Name:        "feed",
 	Description: "manage feeds",
 	Usage:       "manage feeds",
-	Subcommands: []*cli.Command{FeedList, FeedUpdate},
+	Subcommands: append(resourceCommands("feed"), FeedGenerate),
 }

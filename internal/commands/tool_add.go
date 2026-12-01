@@ -15,6 +15,7 @@ var ToolAdd = &cli.Command{
 	Description: "Adds a tool to configuration without installing it",
 	Usage:       "add a tool to configuration",
 	Flags: []cli.Flag{
+		&cli.StringFlag{Name: "name", Usage: "tool name", Required: true},
 		&cli.StringFlag{
 			Name:    "version",
 			Aliases: []string{"v"},
@@ -34,7 +35,7 @@ type ToolAddCommand struct {
 }
 
 type ToolAddOptions struct {
-	Tool    string `position:"0"`
+	Tool    string `flag:"name"`
 	Version string `flag:"version"`
 	Scope   string `flag:"scope"`
 }
@@ -44,9 +45,9 @@ func (cmd *ToolAddCommand) Execute() error {
 }
 
 func ToolAddAction(ctx *cli.Context) error {
-	tool := ctx.Args().First()
-	if len(tool) == 0 {
-		return fmt.Errorf("tool name is required")
+	tool, err := optionOnlyName(ctx)
+	if err != nil {
+		return err
 	}
 
 	resolver, err := app.GetResolver(ctx)

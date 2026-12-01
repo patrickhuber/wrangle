@@ -87,7 +87,22 @@ func TestUpdateTools(t *testing.T) {
 		}})
 		updateSvc := feed.NewUpdateTools(factory, resourceFactory, interpolator, logger)
 
-		resp, err := updateSvc.Execute(&feed.UpdateToolsRequest{Directory: rootDir})
+		otherDir := workDir + "/other"
+		require.NoError(t, fs.MkdirAll(otherDir, 0755))
+		require.NoError(t, fs.WriteFile(otherDir+"/resource.yml", []byte(`resource:
+  name: github-release
+  type: github-release
+  source:
+    access_token: ((MISSING_GITHUB_TOKEN))
+`), 0644))
+		template, err := fs.ReadFile(itemDir + "/template.yml")
+		require.NoError(t, err)
+		require.NoError(t, fs.WriteFile(otherDir+"/template.yml", template, 0644))
+		platforms, err := fs.ReadFile(itemDir + "/platforms.yml")
+		require.NoError(t, err)
+		require.NoError(t, fs.WriteFile(otherDir+"/platforms.yml", platforms, 0644))
+
+		resp, err := updateSvc.Execute(&feed.UpdateToolsRequest{Directory: rootDir, Tool: "testpkg"})
 		require.NoError(t, err)
 		require.NotNil(t, resp)
 		require.Equal(t, 1, resp.Updated)
@@ -97,6 +112,11 @@ func TestUpdateTools(t *testing.T) {
 		exists, err := fs.Exists(versionFile)
 		require.NoError(t, err)
 		require.True(t, exists, "version file should exist at %s", versionFile)
+		exists, err = fs.Exists(workDir + "/other/1.1.0/tool.yml")
+		require.NoError(t, err)
+		require.False(t, exists)
+		_, err = updateSvc.Execute(&feed.UpdateToolsRequest{Directory: rootDir, Tool: "missing"})
+		require.ErrorContains(t, err, "not found")
 		exists, err = fs.Exists(workDir + "/testpkg/1.0.0/tool.yml")
 		require.NoError(t, err)
 		require.False(t, exists, "only the latest version should be generated without state")
@@ -115,7 +135,7 @@ func TestUpdateTools(t *testing.T) {
     version_regex: '[0-9]+\.[0-9]+\.[0-9]+'
     access_token: ((MISSING_GITHUB_TOKEN))
 `), 0644))
-		_, err = updateSvc.Execute(&feed.UpdateToolsRequest{Directory: rootDir})
+		_, err = updateSvc.Execute(&feed.UpdateToolsRequest{Directory: rootDir, Tool: "testpkg"})
 		require.ErrorContains(t, err, "MISSING_GITHUB_TOKEN")
 	})
 

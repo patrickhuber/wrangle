@@ -7,5 +7,5 @@ var Config = &cli.Command{
 	Name:        "config",
 	Description: "manage configuration",
 	Usage:       "manage configuration",
-	Subcommands: []*cli.Command{ConfigInitialize, ConfigExport, ConfigInterpolate, ConfigSources},
+	Subcommands: []*cli.Command{ConfigExport, ConfigInterpolate, ConfigSources},
 }

@@ -37,7 +37,7 @@ func TestConfigScopes(t *testing.T) {
 				require.NoError(t, config.WriteFile(fs, file, configv1.Config{ApiVersion: configv1.ApiVersion, Kind: configv1.Kind}))
 			}
 			repository := config.NewRepository(target.Env(), fs, path, target.OS(), config.NewMockCliContext(nil))
-			service := config.NewToolEditor(fs, path, log.Memory(), repository)
+			service := config.NewToolEditor(log.Memory(), repository)
 			check := func(file, name, version string) {
 				t.Helper()
 				cfg, err := config.ReadFile(fs, file)
@@ -75,7 +75,7 @@ func TestAmbiguousLocalConfig(t *testing.T) {
 		require.NoError(t, config.WriteFile(target.FS(), target.Path().Join(work, name), configv1.Config{}))
 	}
 	repository := config.NewRepository(target.Env(), target.FS(), target.Path(), target.OS(), config.NewMockCliContext(nil))
-	service := config.NewToolEditor(target.FS(), target.Path(), log.Memory(), repository)
+	service := config.NewToolEditor(log.Memory(), repository)
 	require.ErrorContains(t, service.AddTool("", "test", ""), "multiple local config files")
 	require.ErrorContains(t, service.AddTool("invalid", "test", ""), "invalid scope")
 }

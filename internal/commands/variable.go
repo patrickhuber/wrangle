@@ -7,5 +7,5 @@ var Variable = &cli.Command{
 	Name:        "variable",
 	Description: "manage variables",
 	Usage:       "manage variables",
-	Subcommands: []*cli.Command{VariableList},
+	Subcommands: append(resourceCommands("variable"), VariableList),
 }

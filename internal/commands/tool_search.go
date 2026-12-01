@@ -11,35 +11,35 @@ import (
 	"github.com/urfave/cli/v2"
 )
 
-var ToolList = &cli.Command{
-	Name: "list",
+var ToolSearch = &cli.Command{
+	Name: "search",
 	Flags: []cli.Flag{
 		&cli.StringFlag{
 			Name: "output",
 		},
 	},
-	Action:      ToolListAction,
-	Description: "list available tools",
-	Usage:       "list available tools",
+	Action:      ToolSearchAction,
+	Description: "search available tools",
+	Usage:       "search available tools",
 }
 
-type ToolListCommand struct {
-	Service feed.ListTools   `inject:""`
-	Console console.Console  `inject:""`
-	Options *ToolListOptions `options:""`
+type ToolSearchCommand struct {
+	Service feed.ListTools     `inject:""`
+	Console console.Console    `inject:""`
+	Options *ToolSearchOptions `options:""`
 }
 
-type ToolListOptions struct {
+type ToolSearchOptions struct {
 	Output string `flag:"output"`
 }
 
-func ToolListAction(ctx *cli.Context) error {
+func ToolSearchAction(ctx *cli.Context) error {
 	resolver, err := app.GetResolver(ctx)
 	if err != nil {
 		return fmt.Errorf("%w", err)
 	}
-	cmd := &ToolListCommand{
-		Options: &ToolListOptions{
+	cmd := &ToolSearchCommand{
+		Options: &ToolSearchOptions{
 			Output: ctx.String("output"),
 		},
 	}
@@ -50,7 +50,7 @@ func ToolListAction(ctx *cli.Context) error {
 	return cmd.Execute()
 }
 
-func (cmd *ToolListCommand) Execute() error {
+func (cmd *ToolSearchCommand) Execute() error {
 	request := &feed.ListToolsRequest{}
 	response, err := cmd.Service.Execute(request)
 	if err != nil {

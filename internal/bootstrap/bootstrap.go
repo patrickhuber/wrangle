@@ -9,11 +9,11 @@ import (
 	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/global"
-	"github.com/patrickhuber/wrangle/internal/install"
+	"github.com/patrickhuber/wrangle/internal/restore"
 )
 
 type service struct {
-	install       install.Service
+	restore       restore.Service
 	configuration *config.Repository
 	defaults      config.SystemDefaultProvider
 	logger        log.Logger        `inject:"logger"`
@@ -30,14 +30,14 @@ type Service interface {
 }
 
 func NewService(
-	install install.Service,
+	restore restore.Service,
 	configuration *config.Repository,
 	defaults config.SystemDefaultProvider,
 	logger log.Logger,
 	fs fs.FS,
 	path filepath.Provider) Service {
 	return &service{
-		install:       install,
+		restore:       restore,
 		configuration: configuration,
 		defaults:      defaults,
 		logger:        logger,
@@ -89,22 +89,5 @@ func (b *service) Execute(r *Request) error {
 		return fmt.Errorf("BootstrapService : failed to create bin directory %s: %w", binDirectory, err)
 	}
 
-	return b.installTools(cfg, r.Force)
-}
-
-func (b *service) installTools(cfg configv1.Config, force bool) error {
-	b.logger.Debugln("install tools")
-	for _, tool := range cfg.Spec.Tools {
-		request := &install.Request{
-			Tool:    tool.Name,
-			Version: tool.Version,
-			Force:   force,
-		}
-		b.logger.Debugf("install %s@%s", tool.Name, tool.Version)
-		err := b.install.Execute(request)
-		if err != nil {
-			return fmt.Errorf("failed to install tool %s@%s: %w", tool.Name, tool.Version, err)
-		}
-	}
-	return nil
+	return b.restore.Execute(&restore.Request{Force: r.Force})
 }
