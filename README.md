@@ -4,7 +4,7 @@ A tool for managing devops environments
 
 ## Features
 
-* Package Management
+* Tool Management
 * Secrets Access
 * Cascading Variables
 
@@ -89,20 +89,20 @@ Remove-Item README.md
 
 ## Usage
 
-Once wrangle is installed you can install the latest package with the install command.
+Once wrangle is installed you can install the latest tool with the install command.
 
 ```bash
-wrangle package install yq
+wrangle tool install yq
 ```
 
 or a specific version
 
 ```
-wrangle package install --version 4.31.1 yq
+wrangle tool install --version 4.31.1 yq
 ```
 
-Installation does not change configuration by default. To record a package without
-installing it, use `wrangle package add yq`. By default, `add` edits the nearest
+Installation does not change configuration by default. To record a tool without
+installing it, use `wrangle tool add yq`. By default, `add` edits the nearest
 local configuration, searching from the current directory upward, then falls
 back to the existing user and system configurations.
 
@@ -112,13 +112,21 @@ version it records `latest`. `--scope local` creates `.wrangle.toml` in the
 current directory if no local configuration exists. If multiple local configs
 exist in the nearest directory, Wrangle reports an error rather than choosing one.
 
+The tool terminology is a breaking change: replace `wrangle package` with
+`wrangle tool`, `spec.packages` with `spec.tools`, and `WRANGLE_PACKAGES` /
+`--packages` / `-p` with `WRANGLE_TOOLS` / `--tools` / `-t`. Installed files
+now default to the `tools` directory under the Wrangle root. Feed manifests must
+be migrated from `package.yml` with a `package` root to `tool.yml` with a `tool`
+root, including feed templates. The default feed retains its existing repository
+URL and must be migrated separately before it can be used with this version.
+
 ```bash
-wrangle package add --scope user yq
-wrangle package install --scope local --version 4.31.1 yq
+wrangle tool add --scope user yq
+wrangle tool install --scope local --version 4.31.1 yq
 ```
 
-You can also declare packages in a local configuration and run
-`wrangle package restore` to install them without modifying configuration.
+You can also declare tools in a local configuration and run
+`wrangle tool restore` to install them without modifying configuration.
 
 > .wrangle.yml
 
@@ -126,7 +134,7 @@ You can also declare packages in a local configuration and run
 apiVersion: wrangle/v1
 kind: Config
 spec:
-  packages:
+  tools:
   - name: jq
     version: 4.31.1
 
@@ -139,7 +147,7 @@ spec:
     "apiVersion": "wrangle/v1",
     "kind": "Config",
     "spec": {
-        "packages": [
+        "tools": [
             {
                 "name": "jq",
                 "version": "4.31.1"
@@ -155,7 +163,7 @@ spec:
 apiVersion = "wrangle/v1"
 kind = "Config"
 
-[[spec.packages]]
+[[spec.tools]]
 name = "jq"
 version = "4.31.1"
 ```
@@ -164,17 +172,17 @@ version = "4.31.1"
 wrangle bootstrap
 ```
 
-To restore packages from the configuration file, run:
+To restore tools from the configuration file, run:
 
 ```bash
-wrangle package restore
+wrangle tool restore
 ```
 
 ## Configuration sources
 
 `wrangle bootstrap` creates the system and user configuration files if they
 are missing; it does not overwrite existing files or install project-local
-packages. Normal configuration loading is read-only and requires both files.
+tools. Normal configuration loading is read-only and requires both files.
 
 Wrangle loads the system file, the user file, and then every matching local
 file from the current directory upward, excluding the filesystem root
@@ -183,7 +191,7 @@ Run `wrangle config sources` to see the paths and whether each file exists,
 without displaying their contents.
 
 For conflicting `spec.env` keys, the first loaded file wins. Lists of feeds,
-stores, packages, and variables are concatenated in reverse loading order;
+vaults, tools, and variables are concatenated in reverse loading order;
 entries with the same name are not deduplicated. This preserves the existing
 merge ordering. Previously, a type mismatch could silently drop values or
 entire lists from some sources; these values now participate in the merge.
@@ -191,7 +199,7 @@ entire lists from some sources; these values now participate in the merge.
 Runtime paths are resolved separately from `spec.env`. Explicit global flags
 take precedence over their corresponding `WRANGLE_*` environment variables,
 which take precedence over defaults. `--root` / `WRANGLE_ROOT` also determines
-the default bin, packages, and system-config paths unless those paths are
+the default bin, tools, and system-config paths unless those paths are
 individually overridden. The effective paths are still included in the shell
 environment exported by Wrangle.
 
@@ -199,7 +207,7 @@ environment exported by Wrangle.
 | ----------- | -------------------- | ------- |
 | `--root` | `WRANGLE_ROOT` | Root directory |
 | `--bin` | `WRANGLE_BIN` | Executable directory |
-| `--packages` | `WRANGLE_PACKAGES` | Installed packages directory |
+| `--tools` | `WRANGLE_TOOLS` | Installed tools directory |
 | `--system` | `WRANGLE_SYSTEM_CONFIG` | System configuration file |
 | `--user` | `WRANGLE_USER_CONFIG` | User configuration file |
 
@@ -225,14 +233,17 @@ iex $(wrangle shell hook powershell | Out-String)
 
 ## Variable Replacement
 
-In instances when you need variable replacement for secrets or other configuraiton, wrangle supports external stores. Variables are surrounded with double parenthesis `((<VariablePath>))`, where <VariablePath> is the path to the variable in a store. 
+In instances when you need variable replacement for secrets or other configuration, wrangle supports external vaults. Variables are surrounded with double parenthesis `((<VariablePath>))`, where <VariablePath> is the path to the variable in a vault.
 
-The following stores are supported:
+The following vaults are supported:
+
+Use `wrangle secret set --vault <name> --key <key> --value <value>` to write
+a secret, and `wrangle secret get --vault <name> --key <key>` to read it.
 
 ### Azure Key Vault 
 
 ```yaml
-stores:
+vaults:
 - name: default
   type: azure.keyvault  
   properties:
@@ -248,7 +259,7 @@ stores:
 > file
 
 ```yaml 
-stores:
+vaults:
 - name: default
   type: keyring
   properties:
@@ -288,7 +299,7 @@ stores:
 #### Token Authentication
 
 ```yaml
-stores:
+vaults:
 - name: default
   type: vault
   properties:
@@ -303,7 +314,7 @@ variables:
 #### AppRole Authentication
 
 ```yaml
-stores:
+vaults:
 - name: default
   type: vault
   properties:
@@ -331,10 +342,10 @@ variables:
 
 ### Environment variables
 
-The `env` store makes variables from the process running Wrangle
+The `env` vault makes variables from the process running Wrangle
 available to interpolation by name, such as `((MY_API_TOKEN))`. It is
 read-only. Its `name` registers the provider; it does not define a mapping or
-become a prefix in references. By default, the store exposes all process
+become a prefix in references. By default, the vault exposes all process
 environment variables. Use `include` and `exclude` glob lists to restrict
 which variables are visible; if `include` is specified, only matching names
 are included, and `exclude` always takes precedence. An explicitly empty
@@ -342,12 +353,12 @@ are included, and `exclude` always takes precedence. An explicitly empty
 `?`, and character classes); there is no prefix option.
 
 `spec.env` is separate: each key is a shell variable Wrangle should export, and
-its value can interpolate a value from a configured store. Configure the
+its value can interpolate a value from a configured vault. Configure the
 provider in Wrangle's user configuration:
 
 ```yaml
 spec:
-  stores:
+  vaults:
     - name: env
       type: env
       properties:
@@ -375,8 +386,8 @@ eval "$(wrangle config export bash)"
 ```
 
 Values can also be interpolated directly by commands that use configured
-stores. For example, `wrangle feed update` can use
-`access_token: ((GITHUB_TOKEN))` when the environment store is configured.
+vaults. For example, `wrangle feed update` can use
+`access_token: ((GITHUB_TOKEN))` when the environment vault is configured.
 
 ## Variables
 
@@ -523,22 +534,22 @@ spec:
     type: ssh
     options:
       comment: "deploy@prod"
-  stores:
+  vaults:
   - name: vault
     type: vault
     properties:
       address: http://127.0.0.1:8200
       token: ((vault-token))
-  packages:
+  tools:
   - name: yq
     version: 4.31.1
 ```
 
-## Package Management
+## Tool Management
 
-Wrangle is a simple package manager much like [arkade](https://github.com/alexellis/arkade). Arkade tends to focus on the lastest package version while Wrangle is fully version aware. Arkade also embeds its package feed into the execuable while Wrangle utilizes external package feeds.
+Wrangle is a simple tool manager much like [arkade](https://github.com/alexellis/arkade). Arkade tends to focus on the lastest tool version while Wrangle is fully version aware. Arkade also embeds its tool feed into the execuable while Wrangle utilizes external tool feeds.
 
-Wrangle can find packages in one or more feeds. The default feed is https://github.com/patrickhuber/wrangle-packages.
+Wrangle can find tools in one or more feeds. The default feed is https://github.com/patrickhuber/wrangle-packages.
 
 When wrangle bootstrap is called, wrangle will go to default feed (or the overrided feed) and install itself 'wrangle@latest'.
 
@@ -546,11 +557,11 @@ When wrangle bootstrap is called, wrangle will go to default feed (or the overri
 
 The default feed is located at https://github.com/patrickhuber/wrangle-packages. A feed is a git repository with a top level `/feed` folder. 
 
-In the feed folder, each package is created as a folder under /feed. For example, wrangle itself is located under `/feed/wrangle`. 
+In the feed folder, each tool is created as a folder under /feed. For example, wrangle itself is located under `/feed/wrangle`.
 
-Under the package folder, each version has its own folder as well. For example, wrangle version 0.9.0 is located under `/feed/wrangle/0.9.0`.
+Under the tool folder, each version has its own folder as well. For example, wrangle version 0.9.0 is located under `/feed/wrangle/0.9.0`.
 
-### Packages
+### Tools
 
 ### Versions
 

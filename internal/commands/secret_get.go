@@ -22,7 +22,7 @@ var SecretGet = &cli.Command{
 			Aliases: []string{"k"},
 		},
 		&cli.StringFlag{
-			Name:    "store",
+			Name:    "vault",
 			Aliases: []string{"s"},
 		},
 	},
@@ -36,7 +36,7 @@ type SecretGetCommand struct {
 
 type SecretGetOptions struct {
 	Key   string
-	Store string
+	Vault string
 }
 
 func SecretGetAction(ctx *cli.Context) error {
@@ -47,7 +47,7 @@ func SecretGetAction(ctx *cli.Context) error {
 	cmd := &SecretGetCommand{
 		Options: SecretGetOptions{
 			Key:   ctx.String("key"),
-			Store: ctx.String("store"),
+			Vault: ctx.String("vault"),
 		},
 	}
 	err = di.Inject(resolver, cmd)
@@ -58,7 +58,7 @@ func SecretGetAction(ctx *cli.Context) error {
 }
 
 func (cmd *SecretGetCommand) Execute() error {
-	err := validate(SecretSetOptionStoreName, cmd.Options.Store)
+	err := validate(SecretSetOptionVaultName, cmd.Options.Vault)
 	if err != nil {
 		return err
 	}
@@ -66,7 +66,7 @@ func (cmd *SecretGetCommand) Execute() error {
 	if err != nil {
 		return err
 	}
-	value, err := cmd.Secret.Get(cmd.Options.Store, cmd.Options.Key)
+	value, err := cmd.Secret.Get(cmd.Options.Vault, cmd.Options.Key)
 	if err != nil {
 		return err
 	}

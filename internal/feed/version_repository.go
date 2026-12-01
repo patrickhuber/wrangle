@@ -1,11 +1,11 @@
 package feed
 
-import "github.com/patrickhuber/wrangle/internal/packages"
+import toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 
 type VersionRepository interface {
-	Save(name string, version *packages.Version) error
+	Save(name string, version *toolsv1.Version) error
 	SaveRaw(name string, version string, data []byte) error
-	Get(name string, version string) (*packages.Version, error)
-	List(name string) ([]*packages.Version, error)
+	Get(name string, version string) (*toolsv1.Version, error)
+	List(name string) ([]*toolsv1.Version, error)
 	Remove(name string, version string) error
 }

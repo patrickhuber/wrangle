@@ -3,41 +3,41 @@ package secret
 import (
 	"fmt"
 
-	"github.com/patrickhuber/wrangle/internal/stores"
+	"github.com/patrickhuber/wrangle/internal/vaults"
 )
 
 type Service struct {
-	storeService stores.Service
+	vaultService vaults.Service
 }
 
-func NewService(st stores.Service) Service {
+func NewService(vaultService vaults.Service) Service {
 	return Service{
-		storeService: st,
+		vaultService: vaultService,
 	}
 }
 
-func (s *Service) Get(store string, key string) (any, error) {
+func (s *Service) Get(vault string, key string) (any, error) {
 
-	st, err := s.storeService.Get(store)
+	target, err := s.vaultService.Get(vault)
 	if err != nil {
 		return nil, err
 	}
 
-	v, ok, err := st.Get(stores.Key{Data: stores.Data{Name: key}})
+	v, ok, err := target.Get(vaults.Key{Data: vaults.Data{Name: key}})
 	if err != nil {
 		return "", err
 	}
 	if !ok {
-		return "", fmt.Errorf("unable to locate key %s in store %s", key, store)
+		return "", fmt.Errorf("unable to locate key %s in vault %s", key, vault)
 	}
 
 	return v, nil
 }
 
-func (s *Service) Set(store string, key string, value string) error {
-	st, err := s.storeService.Get(store)
+func (s *Service) Set(vault string, key string, value string) error {
+	target, err := s.vaultService.Get(vault)
 	if err != nil {
 		return err
 	}
-	return st.Set(stores.Key{Data: stores.Data{Name: key}}, value)
+	return target.Set(vaults.Key{Data: vaults.Data{Name: key}}, value)
 }

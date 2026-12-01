@@ -5,14 +5,14 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/patrickhuber/wrangle/internal/config"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
 )
 
 func TestManager(t *testing.T) {
-	cfg := config.Config{
-		Spec: config.Spec{
-			Feeds: []config.Feed{
+	cfg := configv1.Config{
+		Spec: configv1.Spec{
+			Feeds: []configv1.Feed{
 				{
 					Name: "local",
 				},

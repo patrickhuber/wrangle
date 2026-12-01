@@ -9,6 +9,7 @@ import (
 	"github.com/patrickhuber/go-cross/os"
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/patrickhuber/go-di"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/bootstrap"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/global"
@@ -18,38 +19,38 @@ import (
 
 func TestBootstrap(t *testing.T) {
 	type test struct {
-		name                 string
-		plat                 platform.Platform
-		binDirectory         string
-		globalConfigFile     string
-		versionedPackagePath string
+		name              string
+		plat              platform.Platform
+		binDirectory      string
+		globalConfigFile  string
+		versionedToolPath string
 	}
 	tests := []test{
 		{
-			name:                 "Linux",
-			plat:                 platform.Linux,
-			globalConfigFile:     "/opt/wrangle/config/config.yml",
-			binDirectory:         "/opt/wrangle/bin",
-			versionedPackagePath: "/opt/wrangle/packages/wrangle/1.0.0/wrangle",
+			name:              "Linux",
+			plat:              platform.Linux,
+			globalConfigFile:  "/opt/wrangle/config/config.yml",
+			binDirectory:      "/opt/wrangle/bin",
+			versionedToolPath: "/opt/wrangle/tools/wrangle/1.0.0/wrangle",
 		},
 		{
-			name:                 "Darwin",
-			plat:                 platform.Darwin,
-			globalConfigFile:     "/opt/wrangle/config/config.yml",
-			binDirectory:         "/opt/wrangle/bin",
-			versionedPackagePath: "/opt/wrangle/packages/wrangle/1.0.0/wrangle",
+			name:              "Darwin",
+			plat:              platform.Darwin,
+			globalConfigFile:  "/opt/wrangle/config/config.yml",
+			binDirectory:      "/opt/wrangle/bin",
+			versionedToolPath: "/opt/wrangle/tools/wrangle/1.0.0/wrangle",
 		},
 		{
-			name:                 "Windows",
-			plat:                 platform.Windows,
-			globalConfigFile:     "C:/ProgramData/wrangle/config/config.yml",
-			binDirectory:         "C:/ProgramData/wrangle/bin",
-			versionedPackagePath: "C:/ProgramData/wrangle/packages/wrangle/1.0.0/wrangle.exe",
+			name:              "Windows",
+			plat:              platform.Windows,
+			globalConfigFile:  "C:/ProgramData/wrangle/config/config.yml",
+			binDirectory:      "C:/ProgramData/wrangle/bin",
+			versionedToolPath: "C:/ProgramData/wrangle/tools/wrangle/1.0.0/wrangle.exe",
 		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			RunBootstrapTest(t, test.plat, test.globalConfigFile, test.versionedPackagePath, test.binDirectory)
+			RunBootstrapTest(t, test.plat, test.globalConfigFile, test.versionedToolPath, test.binDirectory)
 		})
 	}
 }
@@ -73,8 +74,8 @@ func TestBootstrapCreatesOnlyMissingFiles(t *testing.T) {
 	require.NoError(t, err)
 	working, err := opsys.WorkingDirectory()
 	require.NoError(t, err)
-	local := config.Empty()
-	local.Spec.Packages = []config.Package{{Name: "not-in-the-feed", Version: "latest"}}
+	local := configv1.Empty()
+	local.Spec.Tools = []configv1.Tool{{Name: "not-in-the-feed", Version: "latest"}}
 	require.NoError(t, config.WriteFile(filesystem, paths.Join(working, ".wrangle.yml"), local))
 	svc, err := di.Resolve[bootstrap.Service](container)
 	require.NoError(t, err)
@@ -97,7 +98,7 @@ func RunBootstrapTest(
 	t *testing.T,
 	plat platform.Platform,
 	globalConfigFile string,
-	versionedPackagePath string,
+	versionedToolPath string,
 	binDirectory string) {
 
 	host := host.NewTest(plat, nil, nil)
@@ -124,9 +125,9 @@ func RunBootstrapTest(
 	require.NoError(t, err)
 	require.True(t, ok, globalConfigFile+" does not exist")
 
-	ok, err = fs.Exists(versionedPackagePath)
+	ok, err = fs.Exists(versionedToolPath)
 	require.NoError(t, err)
-	require.True(t, ok, "versioned package path: "+versionedPackagePath+" does not exist")
+	require.True(t, ok, "versioned tool path: "+versionedToolPath+" does not exist")
 
 	ok, err = fs.Exists(binDirectory)
 	require.NoError(t, err)

@@ -3,7 +3,7 @@ package feed
 import (
 	"github.com/patrickhuber/go-cross/arch"
 	"github.com/patrickhuber/go-cross/platform"
-	"github.com/patrickhuber/wrangle/internal/packages"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 )
 
 // For an Array:
@@ -49,7 +49,7 @@ type UpdateResponse struct {
 	Changed int
 }
 
-// ItemUpdate updates an item for the given package name
+// ItemUpdate updates an item for the given tool name
 type ItemUpdate struct {
 	Add    []*Item
 	Modify []*ItemModify
@@ -59,7 +59,7 @@ type ItemModify struct {
 	Name     string
 	State    *StateModify
 	Template *string
-	Package  *PackageModify
+	Tool     *ToolModify
 }
 
 // StateModify updates the state for a given item
@@ -67,14 +67,14 @@ type StateModify struct {
 	LatestVersion *string
 }
 
-// PackageModify updates the given package
-type PackageModify struct {
+// ToolModify updates the given tool
+type ToolModify struct {
 	Name     string
 	NewName  *string // for rename
 	Versions *VersionUpdate
 }
 
-// VersionUpdate updates the package version for a given package
+// VersionUpdate updates the tool version for a given tool
 type VersionUpdate struct {
 	Add    []*VersionAdd
 	Remove []string
@@ -93,20 +93,20 @@ type VersionAdd struct {
 }
 
 type ManifestAdd struct {
-	Package *ManifestPackageAdd
+	Tool *ManifestToolAdd
 }
 
 type ManifestModify struct {
-	Package *ManifestPackageModify
+	Tool *ManifestToolModify
 }
 
-type ManifestPackageAdd struct {
+type ManifestToolAdd struct {
 	Name    string
 	Version string
 	Targets []*ManifestTargetAdd
 }
 
-type ManifestPackageModify struct {
+type ManifestToolModify struct {
 	NewName    *string
 	NewVersion *string
 	Targets    *ManifestTargetUpdate
@@ -130,7 +130,7 @@ type PlatformArchitectureCriteria struct {
 	Architecture arch.Arch
 }
 
-func (c *PlatformArchitectureCriteria) IsMatch(target *packages.ManifestTarget) bool {
+func (c *PlatformArchitectureCriteria) IsMatch(target *toolsv1.ManifestTarget) bool {
 	return c.Architecture == target.Architecture && c.Platform == target.Platform
 }
 

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/go-git/go-billy/v5/memfs"
+	"github.com/go-git/go-billy/v5/util"
 	"github.com/patrickhuber/go-cross"
 	"github.com/patrickhuber/go-cross/arch"
 	"github.com/patrickhuber/go-cross/platform"
@@ -36,6 +37,24 @@ func TestVersionRepository(t *testing.T) {
 	})
 }
 
+func TestVersionRepositoryUsesToolManifest(t *testing.T) {
+	filesystem := memfs.New()
+	path := cross.NewTest(platform.Linux, arch.AMD64).Path()
+	root := "/opt/wrangle/feed"
+	repo := git.NewVersionRepository(filesystem, log.Memory(), path, root)
+	item := conformance.GetItemList()[0]
+	version := item.Tool.Versions[0]
+	require.NoError(t, repo.Save(item.Tool.Name, version))
+	file := path.Join(root, item.Tool.Name, version.Version, "tool.yml")
+	data, err := util.ReadFile(filesystem, file)
+	require.NoError(t, err)
+	require.Contains(t, string(data), "tool:")
+	require.NotContains(t, string(data), "package:")
+	loaded, err := repo.Get(item.Tool.Name, version.Version)
+	require.NoError(t, err)
+	require.Equal(t, version.Manifest.Tool.Name, loaded.Manifest.Tool.Name)
+}
+
 func CreateTest(t *testing.T) conformance.VersionRepositoryTester {
 	fs := memfs.New()
 	workingDirectory := "/opt/wrangle/feed"
@@ -45,8 +64,8 @@ func CreateTest(t *testing.T) conformance.VersionRepositoryTester {
 	repo := git.NewVersionRepository(fs, logger, path, workingDirectory)
 	items := conformance.GetItemList()
 	for _, item := range items {
-		for _, version := range item.Package.Versions {
-			err := repo.Save(item.Package.Name, version)
+		for _, version := range item.Tool.Versions {
+			err := repo.Save(item.Tool.Name, version)
 			require.NoError(t, err)
 		}
 	}

@@ -25,7 +25,7 @@ var SecretSet = &cli.Command{
 			Aliases: []string{"v"},
 		},
 		&cli.StringFlag{
-			Name:    "store",
+			Name:    "vault",
 			Aliases: []string{"s"},
 		},
 	},
@@ -39,12 +39,12 @@ type SecretSetCommand struct {
 type SecretSetOptions struct {
 	Key   string
 	Value string
-	Store string
+	Vault string
 }
 
 const SecretSetOptionKeyName = "key"
 const SecretSetOptionValueName = "value"
-const SecretSetOptionStoreName = "store"
+const SecretSetOptionVaultName = "vault"
 
 func SecretSetAction(ctx *cli.Context) error {
 	resolver, err := app.GetResolver(ctx)
@@ -55,7 +55,7 @@ func SecretSetAction(ctx *cli.Context) error {
 		Options: SecretSetOptions{
 			Key:   ctx.String(SecretSetOptionKeyName),
 			Value: ctx.String(SecretSetOptionValueName),
-			Store: ctx.String(SecretSetOptionStoreName),
+			Vault: ctx.String(SecretSetOptionVaultName),
 		},
 	}
 	err = di.Inject(resolver, cmd)
@@ -67,7 +67,7 @@ func SecretSetAction(ctx *cli.Context) error {
 }
 
 func (cmd *SecretSetCommand) Execute() error {
-	err := validate(SecretSetOptionStoreName, cmd.Options.Store)
+	err := validate(SecretSetOptionVaultName, cmd.Options.Vault)
 	if err != nil {
 		return err
 	}
@@ -80,7 +80,7 @@ func (cmd *SecretSetCommand) Execute() error {
 		return err
 	}
 	return cmd.Secret.Set(
-		cmd.Options.Store,
+		cmd.Options.Vault,
 		cmd.Options.Key,
 		cmd.Options.Value)
 }

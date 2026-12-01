@@ -13,24 +13,24 @@ import (
 var FeedUpdate = &cli.Command{
 	Name:        "update",
 	Action:      FeedUpdateAction,
-	Description: "update feed packages in a local packages directory",
-	Usage:       "update feed packages in a local packages directory",
+	Description: "update feed tools in a local tools directory",
+	Usage:       "update feed tools in a local tools directory",
 	Flags: []cli.Flag{
 		&cli.StringFlag{
 			Name:        "directory",
 			Aliases:     []string{"d"},
-			Usage:       "packages repository directory (defaults to the current directory)",
+			Usage:       "tools repository directory (defaults to the current directory)",
 			DefaultText: "current directory",
 		},
 	},
 }
 
 type FeedUpdateCommand struct {
-	UpdatePackages feed.UpdatePackages `inject:""`
+	UpdateTools feed.UpdateTools `inject:""`
 }
 
 func (cmd *FeedUpdateCommand) Execute(directory string) error {
-	_, err := cmd.UpdatePackages.Execute(&feed.UpdatePackagesRequest{
+	_, err := cmd.UpdateTools.Execute(&feed.UpdateToolsRequest{
 		Directory: directory,
 	})
 	return err

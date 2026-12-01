@@ -4,7 +4,7 @@ type ListRequest struct {
 	Where                    []*ItemReadAnyOf
 	Expand                   *ItemReadExpand
 	AllowMissingState        bool
-	SkipPackageVersions      bool
+	SkipToolVersions         bool
 	SkipItemsWithoutResource bool
 }
 
@@ -21,22 +21,22 @@ type ItemReadPredicate struct {
 }
 
 type ItemReadExpand struct {
-	Package *ItemReadExpandPackage
+	Tool *ItemReadExpandTool
 }
 
-type ItemReadExpandPackage struct {
-	Where []*ItemReadExpandPackageAnyOf
+type ItemReadExpandTool struct {
+	Where []*ItemReadExpandToolAnyOf
 }
 
-type ItemReadExpandPackageAnyOf struct {
-	AnyOf []*ItemReadExpandPackageAllOf
+type ItemReadExpandToolAnyOf struct {
+	AnyOf []*ItemReadExpandToolAllOf
 }
 
-type ItemReadExpandPackageAllOf struct {
-	AllOf []*ItemReadExpandPackagePredicate
+type ItemReadExpandToolAllOf struct {
+	AllOf []*ItemReadExpandToolPredicate
 }
 
-type ItemReadExpandPackagePredicate struct {
+type ItemReadExpandToolPredicate struct {
 	Latest  bool
 	Version string
 }
@@ -45,7 +45,7 @@ type ListResponse struct {
 	Items []*Item
 }
 
-func (q *ItemReadExpandPackage) IsMatch(version, latest string) bool {
+func (q *ItemReadExpandTool) IsMatch(version, latest string) bool {
 	if q == nil || len(q.Where) == 0 {
 		return true
 	}

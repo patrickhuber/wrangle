@@ -12,7 +12,7 @@ func TestGenerate(t *testing.T) {
 	request := &feed.GenerateRequest{
 		Items: []*feed.GenerateItem{
 			{
-				Package: &feed.GeneratePackage{
+				Tool: &feed.GenerateTool{
 					Name:     "test",
 					Versions: []string{"1.0.0", "1.0.1"},
 				},
@@ -31,11 +31,11 @@ func TestGenerate(t *testing.T) {
 	response, err := feed.Generate(request)
 	require.NoError(t, err)
 	require.NotNil(t, response)
-	require.Equal(t, 1, len(response.Packages))
+	require.Equal(t, 1, len(response.Tools))
 
-	pkg := response.Packages[0]
-	require.Equal(t, 2, len(pkg.Versions))
-	for _, v := range pkg.Versions {
+	tool := response.Tools[0]
+	require.Equal(t, 2, len(tool.Versions))
+	for _, v := range tool.Versions {
 		require.NotEqual(t, "", v.Version)
 	}
 }

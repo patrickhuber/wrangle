@@ -88,13 +88,13 @@ func (p *downloadProvider) Execute(t *Action, ctx *Metadata) error {
 
 func (p *downloadProvider) execute(download *Download, ctx *Metadata) error {
 
-	// ensure package version path exists
-	err := p.fs.MkdirAll(ctx.PackageVersionPath, 0775)
+	// ensure tool version path exists
+	err := p.fs.MkdirAll(ctx.ToolVersionPath, 0775)
 	if err != nil {
 		return err
 	}
 
-	out := p.path.Join(ctx.PackageVersionPath, download.Details.Out)
+	out := p.path.Join(ctx.ToolVersionPath, download.Details.Out)
 	url := download.Details.URL
 
 	p.logger.Debugf("downloading '%s' to '%s'", url, out)

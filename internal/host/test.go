@@ -25,16 +25,15 @@ import (
 	"github.com/patrickhuber/wrangle/internal/restore"
 	"github.com/patrickhuber/wrangle/internal/secret"
 	"github.com/patrickhuber/wrangle/internal/shim"
-	"github.com/patrickhuber/wrangle/internal/stores"
-	"github.com/patrickhuber/wrangle/internal/stores/environment"
+	"github.com/patrickhuber/wrangle/internal/vaults"
+	"github.com/patrickhuber/wrangle/internal/vaults/environment"
 
 	"github.com/patrickhuber/wrangle/internal/actions"
-	"github.com/patrickhuber/wrangle/internal/add"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/archive"
 	"github.com/patrickhuber/wrangle/internal/feed"
 	"github.com/patrickhuber/wrangle/internal/feed/memory"
-	"github.com/patrickhuber/wrangle/internal/packages"
-	memstore "github.com/patrickhuber/wrangle/internal/stores/memory"
+	memvault "github.com/patrickhuber/wrangle/internal/vaults/memory"
 )
 
 type test struct {
@@ -80,10 +79,11 @@ func NewTest(plat platform.Platform, vars map[string]string, args []string) Host
 	container.RegisterConstructor(config.NewTestSystemDefaultProvider)
 	container.RegisterConstructor(config.NewRepository)
 	container.RegisterConstructor(config.NewService)
+	container.RegisterConstructor(config.NewToolEditor)
 
 	// feeds
 	container.RegisterConstructor(t.newFeedProvider)
-	container.RegisterConstructor(feed.NewListPackages)
+	container.RegisterConstructor(feed.NewListTools)
 
 	// logging
 	container.RegisterConstructor(func() log.Logger { return log.Memory() })
@@ -112,9 +112,6 @@ func NewTest(plat platform.Platform, vars map[string]string, args []string) Host
 	// restore
 	container.RegisterConstructor(restore.NewService)
 
-	// add
-	container.RegisterConstructor(add.NewService)
-
 	// shim
 	container.RegisterConstructor(shim.NewService)
 
@@ -137,22 +134,22 @@ func NewTest(plat platform.Platform, vars map[string]string, args []string) Host
 	container.RegisterConstructor(shellhook.NewBash, di.WithName(shellhook.Bash))
 	container.RegisterConstructor(shellhook.NewPowershell, di.WithName(shellhook.Powershell))
 
-	// stores
+	// vaults
 	container.RegisterConstructor(environment.NewFactory)
-	container.RegisterConstructor(stores.NewRegistry)
-	container.RegisterConstructor(memstore.NewFactory)
-	container.RegisterConstructor(stores.NewService)
+	container.RegisterConstructor(vaults.NewRegistry)
+	container.RegisterConstructor(memvault.NewFactory)
+	container.RegisterConstructor(vaults.NewService)
 
 	return t
 }
 
 func (t *test) newFeedProvider(server *httptest.Server, opsys os.OS, logger log.Logger) feed.Provider {
-	type packageVersion struct {
-		pkg      string
+	type toolVersion struct {
+		tool     string
 		latest   string
 		versions []string
 	}
-	packageVersions := []packageVersion{
+	toolVersions := []toolVersion{
 		{"test", "1.0.0", []string{"1.0.0", "0.8.0"}},
 		{"wrangle", "1.0.0", []string{"0.8.0", "0.9.0", "1.0.0"}},
 	}
@@ -161,33 +158,33 @@ func (t *test) newFeedProvider(server *httptest.Server, opsys os.OS, logger log.
 		extension = ".exe"
 	}
 	var items []*feed.Item
-	for _, pv := range packageVersions {
+	for _, pv := range toolVersions {
 		items = append(items, &feed.Item{
 			State: &feed.State{
 				LatestVersion: pv.latest,
 			},
-			Package: &packages.Package{
-				Name: pv.pkg,
-				Versions: func() []*packages.Version {
-					var versions []*packages.Version
+			Tool: &toolsv1.Tool{
+				Name: pv.tool,
+				Versions: func() []*toolsv1.Version {
+					var versions []*toolsv1.Version
 					for _, v := range pv.versions {
-						versions = append(versions, &packages.Version{
+						versions = append(versions, &toolsv1.Version{
 							Version: v,
-							Manifest: &packages.Manifest{
-								Package: &packages.ManifestPackage{
-									Name:    pv.pkg,
+							Manifest: &toolsv1.Manifest{
+								Tool: &toolsv1.ManifestTool{
+									Name:    pv.tool,
 									Version: v,
-									Targets: []*packages.ManifestTarget{
+									Targets: []*toolsv1.ManifestTarget{
 										{
 											Platform:     opsys.Platform(),
 											Architecture: opsys.Architecture(),
-											Executables:  []string{pv.pkg + extension},
-											Steps: []*packages.ManifestStep{
+											Executables:  []string{pv.tool + extension},
+											Steps: []*toolsv1.ManifestStep{
 												{
 													Action: "download",
 													With: map[string]any{
 														"url": server.URL + "/test",
-														"out": pv.pkg + extension,
+														"out": pv.tool + extension,
 													},
 												},
 											},

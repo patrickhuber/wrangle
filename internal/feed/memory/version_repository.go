@@ -3,8 +3,8 @@ package memory
 import (
 	"fmt"
 
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
-	"github.com/patrickhuber/wrangle/internal/packages"
 )
 
 type versionRepository struct {
@@ -17,25 +17,25 @@ func NewVersionRepository(items map[string]*feed.Item) feed.VersionRepository {
 	}
 }
 
-func (r *versionRepository) Get(packageName string, version string) (*packages.Version, error) {
-	item, ok := r.items[packageName]
+func (r *versionRepository) Get(toolName string, version string) (*toolsv1.Version, error) {
+	item, ok := r.items[toolName]
 	if !ok {
-		return nil, fmt.Errorf("package %s not found", packageName)
+		return nil, fmt.Errorf("tool %s not found", toolName)
 	}
-	for _, v := range item.Package.Versions {
+	for _, v := range item.Tool.Versions {
 		if v.Version == version {
 			return v, nil
 		}
 	}
-	return nil, fmt.Errorf("version %s not found for package %s", version, packageName)
+	return nil, fmt.Errorf("version %s not found for tool %s", version, toolName)
 }
 
-func (r *versionRepository) Lookup(packageName string, version string) (bool, *packages.Version, error) {
-	item, ok := r.items[packageName]
+func (r *versionRepository) Lookup(toolName string, version string) (bool, *toolsv1.Version, error) {
+	item, ok := r.items[toolName]
 	if !ok {
 		return false, nil, nil
 	}
-	for _, v := range item.Package.Versions {
+	for _, v := range item.Tool.Versions {
 		if v.Version == version {
 			return true, v, nil
 		}
@@ -43,31 +43,31 @@ func (r *versionRepository) Lookup(packageName string, version string) (bool, *p
 	return false, nil, nil
 }
 
-func (r *versionRepository) List(name string) ([]*packages.Version, error) {
-	versions := []*packages.Version{}
+func (r *versionRepository) List(name string) ([]*toolsv1.Version, error) {
+	versions := []*toolsv1.Version{}
 	item, ok := r.items[name]
 	if !ok {
 		return versions, nil
 	}
-	versions = append(versions, item.Package.Versions...)
+	versions = append(versions, item.Tool.Versions...)
 	return versions, nil
 }
 
-func (r *versionRepository) Save(name string, version *packages.Version) error {
+func (r *versionRepository) Save(name string, version *toolsv1.Version) error {
 	item, ok := r.items[name]
 	if !ok {
 		return nil
 	}
 	saved := false
-	for i, v := range item.Package.Versions {
+	for i, v := range item.Tool.Versions {
 		if v.Version == version.Version {
-			item.Package.Versions[i] = v
+			item.Tool.Versions[i] = v
 			saved = true
 			break
 		}
 	}
 	if !saved {
-		item.Package.Versions = append(item.Package.Versions, version)
+		item.Tool.Versions = append(item.Tool.Versions, version)
 	}
 	return nil
 }
@@ -83,14 +83,14 @@ func (r *versionRepository) Remove(name string, version string) error {
 		return nil
 	}
 	index := -1
-	for i, v := range item.Package.Versions {
+	for i, v := range item.Tool.Versions {
 		if v.Version == version {
 			index = i
 			break
 		}
 	}
 	if index != -1 {
-		item.Package.Versions = append(item.Package.Versions[:index], item.Package.Versions[index+1:]...)
+		item.Tool.Versions = append(item.Tool.Versions[:index], item.Tool.Versions[index+1:]...)
 	}
 	return nil
 }

@@ -1,0 +1,40 @@
+apiVersion: wrangle/v1
+kind: Config
+spec:
+  feeds:
+    - name: default
+      type: git
+      uri: https://github.com/patrickhuber/wrangle-packages
+  vaults:
+    - name: env
+      type: env
+      properties:
+        include:
+          - VAULT_TOKEN
+          - API_TOKEN
+    - name: secrets
+      type: vault
+      dependencies:
+        - env
+      properties:
+        address: http://127.0.0.1:8200
+        token: ((VAULT_TOKEN))
+        path: secret
+  env:
+    API_TOKEN: ((API_TOKEN))
+  tools:
+    - name: yq
+      version: "4.31.1"
+    - name: jq
+      version: latest
+  variables:
+    - name: db-password
+      type: password
+      options:
+        length: 32
+    - name: server-cert
+      type: certificate
+      options:
+        common_name: server.example.com
+        alternative_names:
+          - api.example.com

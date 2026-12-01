@@ -40,6 +40,6 @@ func GetDefaultBinPath(path filepath.Provider, root string) string {
 	return path.Join(root, "bin")
 }
 
-func GetDefaultPackagesPath(path filepath.Provider, root string) string {
-	return path.Join(root, "packages")
+func GetDefaultToolsPath(path filepath.Provider, root string) string {
+	return path.Join(root, "tools")
 }

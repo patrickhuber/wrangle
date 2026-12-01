@@ -10,6 +10,7 @@ import (
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/stretchr/testify/require"
 
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 )
 
@@ -27,10 +28,10 @@ func TestReadFile(t *testing.T) {
 		fs := h.FS()
 
 		// Write a test file first
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
 				Environment: map[string]string{
 					"TEST": "value",
 				},
@@ -57,18 +58,75 @@ func TestReadFile(t *testing.T) {
 	})
 }
 
+func TestToolConfigurationFormats(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		file string
+		want string
+	}{
+		{name: "yaml", file: "/tmp/config.yml", want: "tools:"},
+		{name: "json", file: "/tmp/config.json", want: `"tools":`},
+		{name: "toml", file: "/tmp/config.toml", want: "[[spec.tools]]"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			filesystem := cross.NewTest(platform.Linux, arch.AMD64).FS()
+			cfg := configv1.Empty()
+			cfg.Spec.Tools = []configv1.Tool{{Name: "jq", Version: "1.0"}}
+			require.NoError(t, config.WriteFile(filesystem, test.file, cfg))
+			data, err := filesystem.ReadFile(test.file)
+			require.NoError(t, err)
+			require.Contains(t, string(data), test.want)
+			require.NotContains(t, string(data), "packages")
+			loaded, err := config.ReadFile(filesystem, test.file)
+			require.NoError(t, err)
+			require.Equal(t, cfg.Spec.Tools, loaded.Spec.Tools)
+		})
+	}
+}
+
+func TestVaultConfigurationFormats(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		file string
+		want string
+	}{
+		{name: "yaml", file: "/tmp/config.yml", want: "vaults:"},
+		{name: "json", file: "/tmp/config.json", want: `"vaults":`},
+		{name: "toml", file: "/tmp/config.toml", want: "[[spec.vaults]]"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			filesystem := cross.NewTest(platform.Linux, arch.AMD64).FS()
+			cfg := configv1.Empty()
+			cfg.Spec.Vaults = []configv1.Vault{{
+				Name:         "env",
+				Type:         "env",
+				Properties:   map[string]any{"example": "value"},
+				Dependencies: []string{"other"},
+			}}
+			require.NoError(t, config.WriteFile(filesystem, test.file, cfg))
+			data, err := filesystem.ReadFile(test.file)
+			require.NoError(t, err)
+			require.Contains(t, string(data), test.want)
+			require.NotContains(t, string(data), "stores")
+			loaded, err := config.ReadFile(filesystem, test.file)
+			require.NoError(t, err)
+			require.Equal(t, cfg.Spec.Vaults, loaded.Spec.Vaults)
+		})
+	}
+}
+
 func TestWriteFile(t *testing.T) {
 	t.Run("can write yaml file", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Packages: []config.Package{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Tools: []configv1.Tool{
 					{
-						Name:    "test-package",
+						Name:    "test-tool",
 						Version: "1.0.0",
 					},
 				},
@@ -87,21 +145,21 @@ func TestWriteFile(t *testing.T) {
 		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Equal(t, cfg.ApiVersion, readCfg.ApiVersion)
-		require.Equal(t, len(cfg.Spec.Packages), len(readCfg.Spec.Packages))
-		require.Equal(t, cfg.Spec.Packages[0].Name, readCfg.Spec.Packages[0].Name)
+		require.Equal(t, len(cfg.Spec.Tools), len(readCfg.Spec.Tools))
+		require.Equal(t, cfg.Spec.Tools[0].Name, readCfg.Spec.Tools[0].Name)
 	})
 
 	t.Run("can write json file", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Packages: []config.Package{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Tools: []configv1.Tool{
 					{
-						Name:    "test-package",
+						Name:    "test-tool",
 						Version: "1.0.0",
 					},
 				},
@@ -120,8 +178,8 @@ func TestWriteFile(t *testing.T) {
 		readCfg, err := config.ReadFile(fs, filePath)
 		require.NoError(t, err)
 		require.Equal(t, cfg.ApiVersion, readCfg.ApiVersion)
-		require.Equal(t, len(cfg.Spec.Packages), len(readCfg.Spec.Packages))
-		require.Equal(t, cfg.Spec.Packages[0].Name, readCfg.Spec.Packages[0].Name)
+		require.Equal(t, len(cfg.Spec.Tools), len(readCfg.Spec.Tools))
+		require.Equal(t, cfg.Spec.Tools[0].Name, readCfg.Spec.Tools[0].Name)
 	})
 }
 
@@ -131,11 +189,11 @@ func TestWriteFileIfNotExists(t *testing.T) {
 		fs := h.FS()
 
 		filePath := "/tmp/write_if_not_exists.yml"
-		defaultFactory := func() (config.Config, error) {
-			return config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
-				Spec: config.Spec{
+		defaultFactory := func() (configv1.Config, error) {
+			return configv1.Config{
+				ApiVersion: configv1.ApiVersion,
+				Kind:       configv1.Kind,
+				Spec: configv1.Spec{
 					Environment: map[string]string{
 						"NEW": "value",
 					},
@@ -160,10 +218,10 @@ func TestWriteFileIfNotExists(t *testing.T) {
 		fs := h.FS()
 
 		filePath := "/tmp/existing_write_if_not_exists.yml"
-		originalCfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
+		originalCfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
 				Environment: map[string]string{
 					"ORIGINAL": "value",
 				},
@@ -174,11 +232,11 @@ func TestWriteFileIfNotExists(t *testing.T) {
 		err := config.WriteFile(fs, filePath, originalCfg)
 		require.NoError(t, err)
 
-		defaultFactory := func() (config.Config, error) {
-			return config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
-				Spec: config.Spec{
+		defaultFactory := func() (configv1.Config, error) {
+			return configv1.Config{
+				ApiVersion: configv1.ApiVersion,
+				Kind:       configv1.Kind,
+				Spec: configv1.Spec{
 					Environment: map[string]string{
 						"DEFAULT": "value",
 					},
@@ -199,9 +257,9 @@ func TestWriteFileIfNotExists(t *testing.T) {
 	t.Run("does not overwrite a file created after the existence check", func(t *testing.T) {
 		filesystem := crossfs.New()
 		file := filepath.Join(t.TempDir(), "config.json")
-		require.NoError(t, config.WriteFile(filesystem, file, config.Config{Kind: "original"}))
-		err := config.WriteFileIfNotExists(staleExistenceFS{filesystem}, file, func() (config.Config, error) {
-			return config.Config{Kind: "replacement"}, nil
+		require.NoError(t, config.WriteFile(filesystem, file, configv1.Config{Kind: "original"}))
+		err := config.WriteFileIfNotExists(staleExistenceFS{filesystem}, file, func() (configv1.Config, error) {
+			return configv1.Config{Kind: "replacement"}, nil
 		})
 		require.NoError(t, err)
 		cfg, err := config.ReadFile(filesystem, file)
@@ -273,9 +331,9 @@ func TestGetEncoding(t *testing.T) {
 			h := cross.NewTest(platform.Linux, arch.AMD64)
 			fs := h.FS()
 
-			cfg := config.Config{
-				ApiVersion: config.ApiVersion,
-				Kind:       config.Kind,
+			cfg := configv1.Config{
+				ApiVersion: configv1.ApiVersion,
+				Kind:       configv1.Kind,
 			}
 
 			err := config.WriteFile(fs, "/tmp/"+tt.filename, cfg)
@@ -296,14 +354,14 @@ func TestVariables(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Variables: []config.Variable{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Variables: []configv1.Variable{
 					{
 						Name: "my-cert",
-						Type: config.VariableTypeCertificate,
+						Type: configv1.VariableTypeCertificate,
 						Options: map[string]any{
 							"common_name":       "example.com",
 							"organization":      "Example Org",
@@ -325,7 +383,7 @@ func TestVariables(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "my-cert", readCfg.Spec.Variables[0].Name)
-		require.Equal(t, config.VariableTypeCertificate, readCfg.Spec.Variables[0].Type)
+		require.Equal(t, configv1.VariableTypeCertificate, readCfg.Spec.Variables[0].Type)
 		require.Equal(t, "example.com", readCfg.Spec.Variables[0].Options["common_name"])
 	})
 
@@ -333,14 +391,14 @@ func TestVariables(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Variables: []config.Variable{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Variables: []configv1.Variable{
 					{
 						Name: "my-password",
-						Type: config.VariableTypePassword,
+						Type: configv1.VariableTypePassword,
 						Options: map[string]any{
 							"length": 32,
 						},
@@ -357,7 +415,7 @@ func TestVariables(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "my-password", readCfg.Spec.Variables[0].Name)
-		require.Equal(t, config.VariableTypePassword, readCfg.Spec.Variables[0].Type)
+		require.Equal(t, configv1.VariableTypePassword, readCfg.Spec.Variables[0].Type)
 		require.Equal(t, 32, readCfg.Spec.Variables[0].Options["length"])
 	})
 
@@ -365,14 +423,14 @@ func TestVariables(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Variables: []config.Variable{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Variables: []configv1.Variable{
 					{
 						Name: "my-rsa-key",
-						Type: config.VariableTypeRSA,
+						Type: configv1.VariableTypeRSA,
 						Options: map[string]any{
 							"key_length": 4096,
 						},
@@ -389,7 +447,7 @@ func TestVariables(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "my-rsa-key", readCfg.Spec.Variables[0].Name)
-		require.Equal(t, config.VariableTypeRSA, readCfg.Spec.Variables[0].Type)
+		require.Equal(t, configv1.VariableTypeRSA, readCfg.Spec.Variables[0].Type)
 		require.Equal(t, 4096, readCfg.Spec.Variables[0].Options["key_length"])
 	})
 
@@ -397,14 +455,14 @@ func TestVariables(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Variables: []config.Variable{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Variables: []configv1.Variable{
 					{
 						Name: "my-ssh-key",
-						Type: config.VariableTypeSSH,
+						Type: configv1.VariableTypeSSH,
 						Options: map[string]any{
 							"comment": "admin@example.com",
 						},
@@ -421,7 +479,7 @@ func TestVariables(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, readCfg.Spec.Variables, 1)
 		require.Equal(t, "my-ssh-key", readCfg.Spec.Variables[0].Name)
-		require.Equal(t, config.VariableTypeSSH, readCfg.Spec.Variables[0].Type)
+		require.Equal(t, configv1.VariableTypeSSH, readCfg.Spec.Variables[0].Type)
 		require.Equal(t, "admin@example.com", readCfg.Spec.Variables[0].Options["comment"])
 	})
 
@@ -429,14 +487,14 @@ func TestVariables(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Variables: []config.Variable{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Variables: []configv1.Variable{
 					{
 						Name: "ca-cert",
-						Type: config.VariableTypeCertificate,
+						Type: configv1.VariableTypeCertificate,
 						Options: map[string]any{
 							"common_name": "My CA",
 							"is_ca":       true,
@@ -444,14 +502,14 @@ func TestVariables(t *testing.T) {
 					},
 					{
 						Name: "db-password",
-						Type: config.VariableTypePassword,
+						Type: configv1.VariableTypePassword,
 						Options: map[string]any{
 							"length": 24,
 						},
 					},
 					{
 						Name: "deploy-key",
-						Type: config.VariableTypeSSH,
+						Type: configv1.VariableTypeSSH,
 						Options: map[string]any{
 							"comment": "deploy",
 						},
@@ -476,14 +534,14 @@ func TestVariables(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Variables: []config.Variable{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Variables: []configv1.Variable{
 					{
 						Name: "root-ca",
-						Type: config.VariableTypeCertificate,
+						Type: configv1.VariableTypeCertificate,
 						Options: map[string]any{
 							"common_name": "Root CA",
 							"is_ca":       true,
@@ -491,7 +549,7 @@ func TestVariables(t *testing.T) {
 					},
 					{
 						Name: "server-cert",
-						Type: config.VariableTypeCertificate,
+						Type: configv1.VariableTypeCertificate,
 						Options: map[string]any{
 							"ca":                 "root-ca",
 							"common_name":        "server.example.com",
@@ -523,14 +581,14 @@ func TestVariables(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()
 
-		cfg := config.Config{
-			ApiVersion: config.ApiVersion,
-			Kind:       config.Kind,
-			Spec: config.Spec{
-				Variables: []config.Variable{
+		cfg := configv1.Config{
+			ApiVersion: configv1.ApiVersion,
+			Kind:       configv1.Kind,
+			Spec: configv1.Spec{
+				Variables: []configv1.Variable{
 					{
 						Name: "json-password",
-						Type: config.VariableTypePassword,
+						Type: configv1.VariableTypePassword,
 						Options: map[string]any{
 							"length": 16,
 						},

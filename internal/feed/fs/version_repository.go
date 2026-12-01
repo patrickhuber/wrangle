@@ -9,8 +9,8 @@ import (
 	"github.com/patrickhuber/go-cross/filepath"
 	"github.com/patrickhuber/go-cross/fs"
 	"github.com/patrickhuber/go-cross/platform"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
-	"github.com/patrickhuber/wrangle/internal/packages"
 	"gopkg.in/yaml.v3"
 )
 
@@ -28,7 +28,7 @@ func NewVersionRepository(fs fs.FS, path filepath.Provider, workingDirectory str
 	}
 }
 
-func (r *versionRepository) Save(name string, version *packages.Version) error {
+func (r *versionRepository) Save(name string, version *toolsv1.Version) error {
 	data, err := yaml.Marshal(version.Manifest)
 	if err != nil {
 		return err
@@ -48,7 +48,7 @@ func (r *versionRepository) writeVersionFile(name string, version string, data [
 	return r.fs.WriteFile(r.GetVersionFilePath(name, version), data, 0644)
 }
 
-func (r *versionRepository) Get(name string, version string) (*packages.Version, error) {
+func (r *versionRepository) Get(name string, version string) (*toolsv1.Version, error) {
 	versionFile := r.GetVersionFilePath(name, version)
 	data, err := r.fs.ReadFile(versionFile)
 	if err != nil {
@@ -61,7 +61,7 @@ func (r *versionRepository) Get(name string, version string) (*packages.Version,
 		return nil, err
 	}
 
-	manifest := &packages.Manifest{}
+	manifest := &toolsv1.Manifest{}
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		Result:      manifest,
 		ErrorUnused: true,
@@ -74,14 +74,14 @@ func (r *versionRepository) Get(name string, version string) (*packages.Version,
 
 	err = decoder.Decode(obj)
 	if err != nil {
-		return nil, fmt.Errorf("unable to decode manifest for package '%s' version '%s' %w", name, version, err)
+		return nil, fmt.Errorf("unable to decode manifest for tool '%s' version '%s' %w", name, version, err)
 	}
 
-	if manifest.Package == nil {
-		return nil, fmt.Errorf("invalid package %s. manifest.Package is nil", versionFile)
+	if manifest.Tool == nil {
+		return nil, fmt.Errorf("invalid tool %s. manifest.Tool is nil", versionFile)
 	}
-	v := &packages.Version{
-		Version:  manifest.Package.Version,
+	v := &toolsv1.Version{
+		Version:  manifest.Tool.Version,
 		Manifest: manifest,
 	}
 	return v, nil
@@ -97,13 +97,13 @@ func decodeHook(fromType reflect.Type, toType reflect.Type, from any) (any, erro
 	return from, nil
 }
 
-func (r *versionRepository) List(name string) ([]*packages.Version, error) {
-	packagePath := r.GetPackageFolderPath(name)
-	files, err := r.fs.ReadDir(packagePath)
+func (r *versionRepository) List(name string) ([]*toolsv1.Version, error) {
+	toolPath := r.GetToolFolderPath(name)
+	files, err := r.fs.ReadDir(toolPath)
 	if err != nil {
 		return nil, err
 	}
-	versions := []*packages.Version{}
+	versions := []*toolsv1.Version{}
 	for _, file := range files {
 		if !file.IsDir() {
 			continue
@@ -122,14 +122,14 @@ func (r *versionRepository) Remove(name string, version string) error {
 	return r.fs.RemoveAll(versionPath)
 }
 
-func (r *versionRepository) GetPackageFolderPath(name string) string {
+func (r *versionRepository) GetToolFolderPath(name string) string {
 	return r.path.Join(r.workingDirectory, name)
 }
 
 func (r *versionRepository) GetVersionFilePath(name, version string) string {
-	return r.path.Join(r.GetVersionFolderPath(name, version), "package.yml")
+	return r.path.Join(r.GetVersionFolderPath(name, version), "tool.yml")
 }
 
 func (r *versionRepository) GetVersionFolderPath(name, version string) string {
-	return r.path.Join(r.GetPackageFolderPath(name), version)
+	return r.path.Join(r.GetToolFolderPath(name), version)
 }

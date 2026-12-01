@@ -69,10 +69,10 @@ func main() {
 				Value:   root,
 			},
 			&cli.StringFlag{
-				Name:    global.FlagPackages,
-				Aliases: []string{"p"},
-				EnvVars: []string{global.EnvPackages},
-				Value:   config.GetDefaultPackagesPath(path, root),
+				Name:    global.FlagTools,
+				Aliases: []string{"t"},
+				EnvVars: []string{global.EnvTools},
+				Value:   config.GetDefaultToolsPath(path, root),
 			},
 			&cli.StringFlag{
 				Name:    global.FlagSystemConfig,
@@ -110,7 +110,7 @@ func main() {
 	// register
 	app.Commands = []*cli.Command{
 		commands.Bootstrap,
-		commands.Package,
+		commands.Tool,
 		commands.Feed,
 		commands.Variable,
 		commands.Secret,

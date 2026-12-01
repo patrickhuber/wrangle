@@ -12,10 +12,11 @@ import (
 	"github.com/patrickhuber/go-cross/os"
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/patrickhuber/wrangle/internal/actions"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/feed"
 	"github.com/patrickhuber/wrangle/internal/oldfile"
-	"github.com/patrickhuber/wrangle/internal/packages"
 	"github.com/patrickhuber/wrangle/internal/shim"
 )
 
@@ -34,7 +35,7 @@ type service struct {
 }
 
 type Request struct {
-	Package string
+	Tool    string
 	Version string
 	Force   bool
 }
@@ -124,60 +125,60 @@ func (i *service) Execute(r *Request) error {
 		return fmt.Errorf("InstallService : the global config file contains no feeds")
 	}
 
-	items, err := i.getItems(r.Package, r.Version, &cfg)
+	items, err := i.getItems(r.Tool, r.Version, &cfg)
 	if err != nil {
-		return fmt.Errorf("InstallService : unable to get package items (package:'%s', version:'%s'): %w", r.Package, r.Version, err)
+		return fmt.Errorf("InstallService : unable to get tool items (tool:'%s', version:'%s'): %w", r.Tool, r.Version, err)
 	}
 
-	i.log.Debugf("found %d packages matching %s@%s", len(items), r.Package, r.Version)
+	i.log.Debugf("found %d tools matching %s@%s", len(items), r.Tool, r.Version)
 	if len(items) == 0 {
-		return fmt.Errorf("InstallService : package %s not found", r.Package)
+		return fmt.Errorf("InstallService : tool %s not found", r.Tool)
 	}
 
 	oneVersionMatched := false
 	for _, item := range items {
-		for _, v := range item.Package.Versions {
+		for _, v := range item.Tool.Versions {
 			if v.Manifest == nil {
-				i.log.Warnf("package: %s, version: %s has no manifest", item.Package.Name, v.Version)
+				i.log.Warnf("tool: %s, version: %s has no manifest", item.Tool.Name, v.Version)
 				continue
 			}
 
-			i.log.Tracef("package: %s, version: %s", v.Manifest.Package.Name, v.Manifest.Package.Version)
+			i.log.Tracef("tool: %s, version: %s", v.Manifest.Tool.Name, v.Manifest.Tool.Version)
 			oneVersionMatched = true
 
-			// create a metadata object for the task runs so the task knows to which package it belongs
-			meta := i.metadataProvider.Get(&cfg, r.Package, v.Version)
+			// create a metadata object for the task runs so the task knows to which tool it belongs
+			meta := i.metadataProvider.Get(&cfg, r.Tool, v.Version)
 
-			// check if the package version already exists
-			exists, err := i.fs.Exists(meta.PackageVersionPath)
+			// check if the tool version already exists
+			exists, err := i.fs.Exists(meta.ToolVersionPath)
 			if err != nil {
-				return fmt.Errorf("InstallService : unable to check if package version exists: %w", err)
+				return fmt.Errorf("InstallService : unable to check if tool version exists: %w", err)
 			}
 
 			if exists && !r.Force {
-				i.log.Infof("package %s@%s is already installed, skipping installation. Use --force to reinstall.", r.Package, v.Version)
+				i.log.Infof("tool %s@%s is already installed, skipping installation. Use --force to reinstall.", r.Tool, v.Version)
 				continue
 			}
 
 			if exists && r.Force {
-				i.log.Debugf("package %s@%s already exists, will reinstall due to --force flag", r.Package, v.Version)
+				i.log.Debugf("tool %s@%s already exists, will reinstall due to --force flag", r.Tool, v.Version)
 				// Clean up any .old files in the directory before handling running executables
-				i.log.Debugf("cleaning up *.old files in %s", meta.PackageVersionPath)
-				err = i.oldFiles.Cleanup(meta.PackageVersionPath)
+				i.log.Debugf("cleaning up *.old files in %s", meta.ToolVersionPath)
+				err = i.oldFiles.Cleanup(meta.ToolVersionPath)
 				if err != nil {
 					i.log.Warnf("failed to cleanup old files: %v", err)
 				}
 				// Check if we need to handle currently running executable
-				err = i.handleRunningExecutable(v.Manifest.Package.Targets, meta)
+				err = i.handleRunningExecutable(v.Manifest.Tool.Targets, meta)
 				if err != nil {
 					return err
 				}
 			}
 
 			err = i.runTargets(
-				v.Manifest.Package.Name,
-				v.Manifest.Package.Version,
-				v.Manifest.Package.Targets,
+				v.Manifest.Tool.Name,
+				v.Manifest.Tool.Version,
+				v.Manifest.Tool.Targets,
 				meta)
 
 			if err != nil {
@@ -186,21 +187,21 @@ func (i *service) Execute(r *Request) error {
 		}
 	}
 	if !oneVersionMatched {
-		return fmt.Errorf("InstallService : no packages were installed matching name '%s' and version '%s'", r.Package, r.Version)
+		return fmt.Errorf("InstallService : no tools were installed matching name '%s' and version '%s'", r.Tool, r.Version)
 	}
 
 	return nil
 }
 
 func (i *service) runTargets(
-	packageName string,
-	packageVersion string,
-	targets []*packages.ManifestTarget,
+	toolName string,
+	toolVersion string,
+	targets []*toolsv1.ManifestTarget,
 	meta *actions.Metadata) error {
 
 	i.log.Debugf("InstallService : runTargets : current platform %s and architecture %s", i.opsys.Platform(), i.opsys.Architecture())
 
-	var matchedTarget *packages.ManifestTarget
+	var matchedTarget *toolsv1.ManifestTarget
 	for _, target := range targets {
 
 		// check if target matches, architecture and platform
@@ -218,7 +219,7 @@ func (i *service) runTargets(
 	}
 
 	if matchedTarget == nil {
-		return fmt.Errorf("no targets in the package %s@%s match %s %s", packageName, packageVersion, i.opsys.Platform(), i.opsys.Architecture())
+		return fmt.Errorf("no targets in the tool %s@%s match %s %s", toolName, toolVersion, i.opsys.Platform(), i.opsys.Architecture())
 	}
 
 	err := i.runSteps(matchedTarget.Steps, meta)
@@ -227,7 +228,7 @@ func (i *service) runTargets(
 	}
 
 	for _, exec := range matchedTarget.Executables {
-		execPath := i.path.Join(meta.PackageVersionPath, exec)
+		execPath := i.path.Join(meta.ToolVersionPath, exec)
 		ok, err := i.fs.Exists(execPath)
 		if err != nil {
 			return err
@@ -266,7 +267,7 @@ func (i *service) shimExecutable(execPath string) error {
 	})
 }
 
-func (i *service) runSteps(steps []*packages.ManifestStep, meta *actions.Metadata) error {
+func (i *service) runSteps(steps []*toolsv1.ManifestStep, meta *actions.Metadata) error {
 	i.log.Debugf("found %d steps", len(steps))
 	for _, step := range steps {
 		i.log.Debugf("running task %s", step.Action)
@@ -279,7 +280,7 @@ func (i *service) runSteps(steps []*packages.ManifestStep, meta *actions.Metadat
 	return nil
 }
 
-func (i *service) getItems(name string, version string, cfg *config.Config) ([]*feed.Item, error) {
+func (i *service) getItems(name string, version string, cfg *configv1.Config) ([]*feed.Item, error) {
 	items := []*feed.Item{}
 	for _, f := range cfg.Spec.Feeds {
 		svc, err := i.serviceFactory.Create(f)
@@ -300,11 +301,11 @@ func (i *service) getItems(name string, version string, cfg *config.Config) ([]*
 	return items, nil
 }
 
-func (i *service) targetIsMatch(target *packages.ManifestTarget) bool {
+func (i *service) targetIsMatch(target *toolsv1.ManifestTarget) bool {
 	return i.opsys.Architecture() == target.Architecture && i.opsys.Platform() == target.Platform
 }
 
-func (i *service) transformManifestStepToAction(action *packages.ManifestStep) *actions.Action {
+func (i *service) transformManifestStepToAction(action *toolsv1.ManifestStep) *actions.Action {
 	parameters := map[string]any{}
 	for k, p := range action.With {
 		parameters[k] = p
@@ -316,9 +317,9 @@ func (i *service) transformManifestStepToAction(action *packages.ManifestStep) *
 }
 
 func (i *service) createListItemRequest(name, version string) *feed.ListRequest {
-	predicate := &feed.ItemReadExpandPackagePredicate{}
+	predicate := &feed.ItemReadExpandToolPredicate{}
 	version = strings.TrimSpace(version)
-	if strings.EqualFold(version, config.TagLatest) || strings.EqualFold(version, "") {
+	if strings.EqualFold(version, configv1.TagLatest) || strings.EqualFold(version, "") {
 		predicate.Latest = true
 	} else {
 		predicate.Version = version
@@ -338,12 +339,12 @@ func (i *service) createListItemRequest(name, version string) *feed.ListRequest 
 			},
 		},
 		Expand: &feed.ItemReadExpand{
-			Package: &feed.ItemReadExpandPackage{
-				Where: []*feed.ItemReadExpandPackageAnyOf{
+			Tool: &feed.ItemReadExpandTool{
+				Where: []*feed.ItemReadExpandToolAnyOf{
 					{
-						AnyOf: []*feed.ItemReadExpandPackageAllOf{
+						AnyOf: []*feed.ItemReadExpandToolAllOf{
 							{
-								AllOf: []*feed.ItemReadExpandPackagePredicate{
+								AllOf: []*feed.ItemReadExpandToolPredicate{
 									predicate,
 								},
 							},
@@ -355,7 +356,7 @@ func (i *service) createListItemRequest(name, version string) *feed.ListRequest 
 	}
 }
 
-func (i *service) handleRunningExecutable(targets []*packages.ManifestTarget, meta *actions.Metadata) error {
+func (i *service) handleRunningExecutable(targets []*toolsv1.ManifestTarget, meta *actions.Metadata) error {
 	// Get the currently running executable path
 	currentExe, err := i.console.Executable()
 	if err != nil {
@@ -371,7 +372,7 @@ func (i *service) handleRunningExecutable(targets []*packages.ManifestTarget, me
 		}
 
 		for _, exec := range target.Executables {
-			execPath := i.path.Join(meta.PackageVersionPath, exec)
+			execPath := i.path.Join(meta.ToolVersionPath, exec)
 
 			i.log.Debugf("comparing current executable %s with target executable %s", currentExe, execPath)
 

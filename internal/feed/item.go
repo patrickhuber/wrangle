@@ -1,9 +1,9 @@
 package feed
 
-import "github.com/patrickhuber/wrangle/internal/packages"
+import toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 
 type Item struct {
-	Package   *packages.Package
+	Tool      *toolsv1.Tool
 	State     *State
 	Template  string
 	Platforms []*Platform

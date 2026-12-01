@@ -6,6 +6,7 @@ import (
 	"github.com/patrickhuber/go-cross/filepath"
 	"github.com/patrickhuber/go-cross/fs"
 	"github.com/patrickhuber/go-log"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/global"
 	"github.com/patrickhuber/wrangle/internal/install"
@@ -51,7 +52,7 @@ func NewService(
 //     the file is then integrated into the current configuration
 //   - creates the user configuration file if it doesn't exist
 //     the file is then integrated into the current configuration
-//   - installs any packages in the packages directory
+//   - installs any tools in the tools directory
 func (b *service) Execute(r *Request) error {
 
 	b.logger.Debugln("bootstrap")
@@ -65,13 +66,13 @@ func (b *service) Execute(r *Request) error {
 			return fmt.Errorf("create configuration directory for %q: %w", file, err)
 		}
 	}
-	if err := config.WriteFileIfNotExists(b.fs, options.SystemFile, func() (config.Config, error) {
+	if err := config.WriteFileIfNotExists(b.fs, options.SystemFile, func() (configv1.Config, error) {
 		return b.defaults.GetDefault(options.Root), nil
 	}); err != nil {
 		return fmt.Errorf("create system configuration: %w", err)
 	}
-	if err := config.WriteFileIfNotExists(b.fs, options.UserFile, func() (config.Config, error) {
-		return config.Empty(), nil
+	if err := config.WriteFileIfNotExists(b.fs, options.UserFile, func() (configv1.Config, error) {
+		return configv1.Empty(), nil
 	}); err != nil {
 		return fmt.Errorf("create user configuration: %w", err)
 	}
@@ -88,21 +89,21 @@ func (b *service) Execute(r *Request) error {
 		return fmt.Errorf("BootstrapService : failed to create bin directory %s: %w", binDirectory, err)
 	}
 
-	return b.installPackages(cfg, r.Force)
+	return b.installTools(cfg, r.Force)
 }
 
-func (b *service) installPackages(cfg config.Config, force bool) error {
-	b.logger.Debugln("install packages")
-	for _, pkg := range cfg.Spec.Packages {
+func (b *service) installTools(cfg configv1.Config, force bool) error {
+	b.logger.Debugln("install tools")
+	for _, tool := range cfg.Spec.Tools {
 		request := &install.Request{
-			Package: pkg.Name,
-			Version: pkg.Version,
+			Tool:    tool.Name,
+			Version: tool.Version,
 			Force:   force,
 		}
-		b.logger.Debugf("install %s@%s", pkg.Name, pkg.Version)
+		b.logger.Debugf("install %s@%s", tool.Name, tool.Version)
 		err := b.install.Execute(request)
 		if err != nil {
-			return fmt.Errorf("failed to install package %s@%s: %w", pkg.Name, pkg.Version, err)
+			return fmt.Errorf("failed to install tool %s@%s: %w", tool.Name, tool.Version, err)
 		}
 	}
 	return nil

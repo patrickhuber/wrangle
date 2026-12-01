@@ -1,0 +1,12 @@
+tool:
+  name: test
+  version: 1.0.0
+  targets:
+  - platform: linux
+    architecture: amd64
+    executables: []
+    steps:
+    - action: download
+      with:
+        out: index.html
+        url: https://www.google.com

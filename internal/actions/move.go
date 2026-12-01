@@ -31,8 +31,8 @@ func (m *moveProvider) Execute(task *Action, ctx *Metadata) error {
 	if err != nil {
 		return err
 	}
-	source = m.path.Join(ctx.PackageVersionPath, source)
-	destination = m.path.Join(ctx.PackageVersionPath, destination)
+	source = m.path.Join(ctx.ToolVersionPath, source)
+	destination = m.path.Join(ctx.ToolVersionPath, destination)
 	m.logger.Debugf("moving %s to %s", source, destination)
 	return m.fs.Rename(source, destination)
 }

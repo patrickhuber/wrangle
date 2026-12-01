@@ -6,6 +6,7 @@ import (
 	"github.com/patrickhuber/go-cross/filepath"
 	"github.com/patrickhuber/go-cross/fs"
 	"github.com/patrickhuber/go-log"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/global"
 )
@@ -50,5 +51,5 @@ func (i *service) Execute(r *Request) error {
 		}
 		i.logger.Infof("force == true, overwriting '%s'")
 	}
-	return config.WriteFile(i.fs, localWrangleFile, config.Empty())
+	return config.WriteFile(i.fs, localWrangleFile, configv1.Empty())
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/stretchr/testify/require"
 
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/fixtures"
 	"github.com/patrickhuber/wrangle/internal/global"
@@ -42,7 +43,7 @@ func TestDefaultConfiguration_LoadsLocalConfigFromParent(t *testing.T) {
 	systemConfigPath := config.GetDefaultSystemConfigPath(path, defaultRoot)
 	err = fs.MkdirAll(path.Dir(systemConfigPath), 0o755)
 	require.NoError(t, err)
-	err = config.WriteFile(fs, systemConfigPath, config.Config{ApiVersion: config.ApiVersion, Kind: config.Kind})
+	err = config.WriteFile(fs, systemConfigPath, configv1.Config{ApiVersion: configv1.ApiVersion, Kind: configv1.Kind})
 	require.NoError(t, err)
 
 	home, err := os.Home()
@@ -50,7 +51,7 @@ func TestDefaultConfiguration_LoadsLocalConfigFromParent(t *testing.T) {
 	userConfigPath := config.GetDefaultUserConfigPath(path, home)
 	err = fs.MkdirAll(path.Dir(userConfigPath), 0o755)
 	require.NoError(t, err)
-	err = config.WriteFile(fs, userConfigPath, config.Config{ApiVersion: config.ApiVersion, Kind: config.Kind})
+	err = config.WriteFile(fs, userConfigPath, configv1.Config{ApiVersion: configv1.ApiVersion, Kind: configv1.Kind})
 	require.NoError(t, err)
 
 	err = os.ChangeDirectory(child)
@@ -71,7 +72,7 @@ func TestRepositoryUsesExplicitCLIFlagsNotCLIDefaults(t *testing.T) {
 	app := cli.NewApp()
 	app.Flags = []cli.Flag{
 		&cli.StringFlag{Name: global.FlagRoot, Value: "/cli-default"},
-		&cli.StringFlag{Name: global.FlagPackages, Value: "/cli-packages-default"},
+		&cli.StringFlag{Name: global.FlagTools, Value: "/cli-tools-default"},
 	}
 	app.Action = func(ctx *cli.Context) error {
 		repository := config.NewRepository(target.Env(), target.FS(), target.Path(), target.OS(), ctx)
@@ -80,10 +81,10 @@ func TestRepositoryUsesExplicitCLIFlagsNotCLIDefaults(t *testing.T) {
 			return err
 		}
 		require.Equal(t, "/environment", options.Root)
-		require.Equal(t, "/chosen-packages", options.Packages)
+		require.Equal(t, "/chosen-tools", options.Tools)
 		return nil
 	}
-	require.NoError(t, app.Run([]string{"wrangle", "--packages", "/chosen-packages"}))
+	require.NoError(t, app.Run([]string{"wrangle", "--tools", "/chosen-tools"}))
 }
 
 func TestRepositoryOptions(t *testing.T) {
@@ -91,18 +92,18 @@ func TestRepositoryOptions(t *testing.T) {
 	require.NoError(t, fixtures.Apply(target.OS(), target.FS(), target.Env()))
 	require.NoError(t, target.Env().Set(global.EnvRoot, "/env-root"))
 	require.NoError(t, target.Env().Set(global.EnvBin, "/env-bin"))
-	require.NoError(t, target.Env().Set(global.EnvPackages, "/env-packages"))
+	require.NoError(t, target.Env().Set(global.EnvTools, "/env-tools"))
 	require.NoError(t, target.Env().Set(global.EnvUserConfig, "/env-user.yml"))
 	cli := config.NewMockCliContext(map[string]string{
 		global.FlagRoot:         "/flag-root",
-		global.FlagPackages:     "/flag-packages",
+		global.FlagTools:        "/flag-tools",
 		global.FlagSystemConfig: "/flag-system.yml",
 	})
 	repository := config.NewRepository(target.Env(), target.FS(), target.Path(), target.OS(), cli)
 	options, err := repository.Options()
 	require.NoError(t, err)
 	require.Equal(t, config.Options{
-		Root: "/flag-root", Bin: "/env-bin", Packages: "/flag-packages",
+		Root: "/flag-root", Bin: "/env-bin", Tools: "/flag-tools",
 		SystemFile: "/flag-system.yml", UserFile: "/env-user.yml",
 	}, options)
 
@@ -110,6 +111,12 @@ func TestRepositoryOptions(t *testing.T) {
 	options, err = repository.Options()
 	require.NoError(t, err)
 	require.Equal(t, "/flag-root/bin", options.Bin)
+
+	require.NoError(t, target.Env().Set("WRANGLE_TOOLS", "/env-tools-override"))
+	repository = config.NewRepository(target.Env(), target.FS(), target.Path(), target.OS(), config.NewMockCliContext(nil))
+	options, err = repository.Options()
+	require.NoError(t, err)
+	require.Equal(t, "/env-tools-override", options.Tools)
 }
 
 func TestRepositoryLoadIsReadOnly(t *testing.T) {
@@ -126,7 +133,7 @@ func TestRepositoryLoadIsReadOnly(t *testing.T) {
 	require.False(t, exists)
 
 	require.NoError(t, target.FS().MkdirAll(target.Path().Dir(options.SystemFile), 0755))
-	require.NoError(t, config.WriteFile(target.FS(), options.SystemFile, config.Empty()))
+	require.NoError(t, config.WriteFile(target.FS(), options.SystemFile, configv1.Empty()))
 	_, err = repository.Get()
 	require.True(t, errors.Is(err, fs.ErrNotExist))
 	exists, err = target.FS().Exists(options.UserFile)
@@ -152,14 +159,14 @@ func TestRepositoryMergesAndRediscoversLayers(t *testing.T) {
 			files := []string{options.SystemFile, options.UserFile, path.Join(child, ".wrangle.yml"), path.Join(parent, ".wrangle.toml")}
 			for i, file := range files {
 				require.NoError(t, fileSystem.MkdirAll(path.Dir(file), 0755))
-				layer := config.Empty()
+				layer := configv1.Empty()
 				name := []string{"system", "user", "child", "parent"}[i]
 				layer.Spec.Environment["SHARED"] = name
 				layer.Spec.Environment[name] = name
-				layer.Spec.Packages = []config.Package{{Name: name, Version: "1"}}
-				layer.Spec.Feeds = []config.Feed{{Name: name}}
-				layer.Spec.Stores = []config.Store{{Name: name}}
-				layer.Spec.Variables = []config.Variable{{Name: name}}
+				layer.Spec.Tools = []configv1.Tool{{Name: name, Version: "1"}}
+				layer.Spec.Feeds = []configv1.Feed{{Name: name}}
+				layer.Spec.Vaults = []configv1.Vault{{Name: name}}
+				layer.Spec.Variables = []configv1.Variable{{Name: name}}
 				require.NoError(t, config.WriteFile(fileSystem, file, layer))
 			}
 
@@ -167,15 +174,15 @@ func TestRepositoryMergesAndRediscoversLayers(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, "system", cfg.Spec.Environment["SHARED"])
 			require.Equal(t, "child", cfg.Spec.Environment["child"])
-			require.Equal(t, []config.Package{
+			require.Equal(t, []configv1.Tool{
 				{Name: "parent", Version: "1"}, {Name: "child", Version: "1"},
 				{Name: "user", Version: "1"}, {Name: "system", Version: "1"},
-			}, cfg.Spec.Packages)
-			require.Equal(t, []config.Feed{{Name: "parent"}, {Name: "child"}, {Name: "user"}, {Name: "system"}}, cfg.Spec.Feeds)
-			require.Len(t, cfg.Spec.Stores, 4)
+			}, cfg.Spec.Tools)
+			require.Equal(t, []configv1.Feed{{Name: "parent"}, {Name: "child"}, {Name: "user"}, {Name: "system"}}, cfg.Spec.Feeds)
+			require.Len(t, cfg.Spec.Vaults, 4)
 			require.Len(t, cfg.Spec.Variables, 4)
 			for i, name := range []string{"parent", "child", "user", "system"} {
-				require.Equal(t, name, cfg.Spec.Stores[i].Name)
+				require.Equal(t, name, cfg.Spec.Vaults[i].Name)
 				require.Equal(t, name, cfg.Spec.Variables[i].Name)
 			}
 			require.Equal(t, options.Root, cfg.Spec.Environment[global.EnvRoot])

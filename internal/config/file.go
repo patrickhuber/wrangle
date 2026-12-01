@@ -11,30 +11,31 @@ import (
 	"strings"
 
 	"github.com/patrickhuber/go-cross/fs"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 )
 
-func ReadFile(fs fs.FS, file string) (Config, error) {
+func ReadFile(fs fs.FS, file string) (configv1.Config, error) {
 	f, err := fs.Open(file)
 	if err != nil {
-		return Config{}, err
+		return configv1.Config{}, err
 	}
 	defer f.Close()
 
 	e, err := getEncoding(file)
 	if err != nil {
-		return Config{}, err
+		return configv1.Config{}, err
 	}
 
-	cfg := Config{}
+	cfg := configv1.Config{}
 	err = Decode(e, &cfg, f)
 	return cfg, err
 }
 
-func WriteFile(fs fs.FS, file string, cfg Config) error {
+func WriteFile(fs fs.FS, file string, cfg configv1.Config) error {
 	return writeFile(fs, file, cfg, os.O_TRUNC|os.O_CREATE|os.O_WRONLY)
 }
 
-func writeFile(fs fs.FS, file string, cfg Config, flags int) error {
+func writeFile(fs fs.FS, file string, cfg configv1.Config, flags int) error {
 	e, err := getEncoding(file)
 	if err != nil {
 		return err
@@ -54,7 +55,7 @@ func writeFile(fs fs.FS, file string, cfg Config, flags int) error {
 	return errors.Join(writeErr, f.Close())
 }
 
-func WriteFileIfNotExists(fs fs.FS, file string, defaultFactory func() (Config, error)) error {
+func WriteFileIfNotExists(fs fs.FS, file string, defaultFactory func() (configv1.Config, error)) error {
 	exists, err := fs.Exists(file)
 	if err != nil {
 		return err

@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"github.com/patrickhuber/go-log"
-	"github.com/patrickhuber/wrangle/internal/packages"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/patch"
 )
 
@@ -22,7 +22,7 @@ type ReadService interface {
 
 type WriteService interface {
 	Update(request *UpdateRequest) (*UpdateResponse, error)
-	SaveVersion(packageName string, version string, data []byte) error
+	SaveVersion(toolName string, version string, data []byte) error
 }
 
 type GeneratorService interface {
@@ -68,10 +68,10 @@ func (s *service) getVersions(latestVersion string, request *ItemReadExpand) []s
 	if strings.TrimSpace(latestVersion) != "" {
 		versions = append(versions, latestVersion)
 	}
-	if request == nil || request.Package == nil {
+	if request == nil || request.Tool == nil {
 		return versions
 	}
-	for _, any := range request.Package.Where {
+	for _, any := range request.Tool.Where {
 		for _, all := range any.AnyOf {
 			for _, predicate := range all.AllOf {
 				if strings.TrimSpace(predicate.Version) == "" {
@@ -92,15 +92,15 @@ func (s *service) List(request *ListRequest) (*ListResponse, error) {
 	}
 
 	for _, item := range items {
-		if request.SkipPackageVersions {
+		if request.SkipToolVersions {
 			continue
 		}
-		versions, err := s.expandPackage(item, request.Expand)
+		versions, err := s.expandTool(item, request.Expand)
 		if err != nil {
 			return nil, err
 		}
 
-		item.Package.Versions = versions
+		item.Tool.Versions = versions
 	}
 	return &ListResponse{
 		Items: items,
@@ -163,8 +163,8 @@ func (s *service) listItems(request *ListRequest) ([]*Item, error) {
 	return items, nil
 }
 
-func (s *service) expandPackage(item *Item, expand *ItemReadExpand) ([]*packages.Version, error) {
-	s.logger.Tracef("feedService.ExpandPackage")
+func (s *service) expandTool(item *Item, expand *ItemReadExpand) ([]*toolsv1.Version, error) {
+	s.logger.Tracef("feedService.ExpandTool")
 	latestVersion := ""
 	if item.State != nil {
 		latestVersion = item.State.LatestVersion
@@ -172,18 +172,18 @@ func (s *service) expandPackage(item *Item, expand *ItemReadExpand) ([]*packages
 
 	filter := s.getVersions(latestVersion, expand)
 	if len(filter) == 0 {
-		return s.versionRepository.List(item.Package.Name)
+		return s.versionRepository.List(item.Tool.Name)
 	}
 
-	versions := []*packages.Version{}
+	versions := []*toolsv1.Version{}
 	for _, version := range filter {
-		if expand == nil || expand.Package == nil {
+		if expand == nil || expand.Tool == nil {
 			continue
 		}
-		if !expand.Package.IsMatch(version, latestVersion) {
+		if !expand.Tool.IsMatch(version, latestVersion) {
 			continue
 		}
-		v, err := s.versionRepository.Get(item.Package.Name, version)
+		v, err := s.versionRepository.Get(item.Tool.Name, version)
 		if err != nil {
 			return nil, err
 		}
@@ -214,12 +214,12 @@ func (s *service) Update(request *UpdateRequest) (*UpdateResponse, error) {
 		}
 		addCount++
 
-		if add.Package == nil {
+		if add.Tool == nil {
 			continue
 		}
 
-		for _, version := range add.Package.Versions {
-			err = s.versionRepository.Save(add.Package.Name, version)
+		for _, version := range add.Tool.Versions {
+			err = s.versionRepository.Save(add.Tool.Name, version)
 			if err != nil {
 				return nil, err
 			}
@@ -282,17 +282,17 @@ func (s *service) modifyItem(item *Item, modify *ItemModify) (bool, error) {
 		modified = true
 	}
 
-	if modify.Package == nil {
+	if modify.Tool == nil {
 		return modified, nil
 	}
 
-	if modify.Package.NewName != nil &&
-		*modify.Package.NewName != item.Package.Name {
-		item.Package.Name = *modify.Package.NewName
+	if modify.Tool.NewName != nil &&
+		*modify.Tool.NewName != item.Tool.Name {
+		item.Tool.Name = *modify.Tool.NewName
 		modified = true
 	}
 
-	versionModified, err := s.updateVersions(item.Package.Name, modify.Package.Versions)
+	versionModified, err := s.updateVersions(item.Tool.Name, modify.Tool.Versions)
 	if err != nil {
 		return false, err
 	}
@@ -328,7 +328,7 @@ func (s *service) createVersions(name string, additions []*VersionAdd) (bool, er
 	any := false
 	for _, a := range additions {
 		v := s.toVersion(a)
-		v.Manifest.Package.Name = name
+		v.Manifest.Tool.Name = name
 		err := s.versionRepository.Save(name, v)
 		if err != nil {
 			return false, err
@@ -351,7 +351,7 @@ func (s *service) modifyVersions(name string, modifications []*VersionModify) (b
 			continue
 		}
 		changed = true
-		v, ok := applied.Interface().(*packages.Version)
+		v, ok := applied.Interface().(*toolsv1.Version)
 		if !ok {
 			continue
 		}
@@ -375,15 +375,15 @@ func (s *service) versionModify(m *VersionModify) patch.Applicable {
 
 func (s *service) manifestModify(m *ManifestModify) patch.Applicable {
 	properties := map[string]any{}
-	if m.Package != nil {
-		properties["Package"] = s.manifestPackageModify(m.Package)
+	if m.Tool != nil {
+		properties["Tool"] = s.manifestToolModify(m.Tool)
 	}
 	return &patch.ObjectUpdate{
 		Value: properties,
 	}
 }
 
-func (s *service) manifestPackageModify(m *ManifestPackageModify) patch.Applicable {
+func (s *service) manifestToolModify(m *ManifestToolModify) patch.Applicable {
 	properties := map[string]any{}
 	if m.NewName != nil {
 		properties["Name"] = *m.NewName
@@ -399,57 +399,57 @@ func (s *service) manifestPackageModify(m *ManifestPackageModify) patch.Applicab
 	}
 }
 
-func (s *service) toVersion(versionAdd *VersionAdd) *packages.Version {
+func (s *service) toVersion(versionAdd *VersionAdd) *toolsv1.Version {
 
-	return &packages.Version{
+	return &toolsv1.Version{
 		Version:  versionAdd.Version,
 		Manifest: s.toManifest(versionAdd.Manifest),
 	}
 }
 
-func (s *service) toManifest(manifestAdd *ManifestAdd) *packages.Manifest {
-	return &packages.Manifest{
-		Package: s.toManfiestPackage(manifestAdd.Package),
+func (s *service) toManifest(manifestAdd *ManifestAdd) *toolsv1.Manifest {
+	return &toolsv1.Manifest{
+		Tool: s.toManfiestTool(manifestAdd.Tool),
 	}
 }
 
-func (s *service) toManfiestPackage(manifestPackageAdd *ManifestPackageAdd) *packages.ManifestPackage {
-	targets := []*packages.ManifestTarget{}
-	for _, t := range manifestPackageAdd.Targets {
+func (s *service) toManfiestTool(manifestToolAdd *ManifestToolAdd) *toolsv1.ManifestTool {
+	targets := []*toolsv1.ManifestTarget{}
+	for _, t := range manifestToolAdd.Targets {
 		targets = append(targets, s.toTarget(t))
 	}
-	return &packages.ManifestPackage{
-		Name:    manifestPackageAdd.Name,
-		Version: manifestPackageAdd.Version,
+	return &toolsv1.ManifestTool{
+		Name:    manifestToolAdd.Name,
+		Version: manifestToolAdd.Version,
 		Targets: targets,
 	}
 }
 
-func (s *service) toTarget(targetAdd *ManifestTargetAdd) *packages.ManifestTarget {
+func (s *service) toTarget(targetAdd *ManifestTargetAdd) *toolsv1.ManifestTarget {
 
-	steps := []*packages.ManifestStep{}
+	steps := []*toolsv1.ManifestStep{}
 	for _, t := range targetAdd.Steps {
 		steps = append(steps, s.ToStep(t))
 	}
-	return &packages.ManifestTarget{
+	return &toolsv1.ManifestTarget{
 		Platform:     targetAdd.Platform,
 		Architecture: targetAdd.Architecture,
 		Steps:        steps,
 	}
 }
 
-func (s *service) ToStep(stepAdd *ManifestStepAdd) *packages.ManifestStep {
+func (s *service) ToStep(stepAdd *ManifestStepAdd) *toolsv1.ManifestStep {
 	with := map[string]any{}
 	for k, v := range stepAdd.With {
 		with[k] = v
 	}
-	return &packages.ManifestStep{
+	return &toolsv1.ManifestStep{
 		Action: stepAdd.Action,
 		With:   with,
 	}
 }
 
-func (s *service) RemoveTargets(version *packages.Version, remove []*PlatformArchitectureCriteria) bool {
+func (s *service) RemoveTargets(version *toolsv1.Version, remove []*PlatformArchitectureCriteria) bool {
 	return false
 }
 
@@ -457,9 +457,9 @@ func (s *service) RemoveVersions(name string, removals []string) (bool, error) {
 	return false, nil
 }
 
-func (s *service) SaveVersion(packageName string, version string, data []byte) error {
-	s.logger.Tracef("feedService.SaveVersion %s@%s", packageName, version)
-	return s.versionRepository.SaveRaw(packageName, version, data)
+func (s *service) SaveVersion(toolName string, version string, data []byte) error {
+	s.logger.Tracef("feedService.SaveVersion %s@%s", toolName, version)
+	return s.versionRepository.SaveRaw(toolName, version, data)
 }
 
 func (s *service) Generate(request *GenerateRequest) (*GenerateResponse, error) {
