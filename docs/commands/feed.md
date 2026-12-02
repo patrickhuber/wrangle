@@ -32,6 +32,8 @@ wrangle feed generate --directory <checkout> --tool <name>
 | `--directory`, `-d` | No | Checkout directory; defaults to the current directory. |
 | `--tool` | No | Generate only this tool. |
 
+See the [feed guide](../feeds.md) for feed structure and resource settings.
+
 ## list
 
 List feeds in merged configuration.

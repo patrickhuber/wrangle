@@ -22,6 +22,63 @@ import (
 )
 
 func TestUpdateTools(t *testing.T) {
+	t.Run("generates jq manifest from prefixed release tag", func(t *testing.T) {
+		h := cross.NewTest(platform.Linux, arch.AMD64)
+		fs, path := h.FS(), h.Path()
+		logger := log.Memory()
+		root := "/opt/wrangle"
+		dir := path.Join(root, "feed", "jq")
+		require.NoError(t, fs.MkdirAll(dir, 0755))
+		require.NoError(t, fs.WriteFile(path.Join(dir, "resource.yml"), []byte(`resource:
+  name: github-release
+  type: github-release
+  source:
+    owner: jqlang
+    repository: jq
+    version_regex: '[0-9]+\.[0-9]+(\.[0-9]+)?'
+`), 0644))
+		require.NoError(t, fs.WriteFile(path.Join(dir, "state.yml"), []byte("version: \"1.6\"\n"), 0644))
+		require.NoError(t, fs.WriteFile(path.Join(dir, "platforms.yml"), []byte("platforms:\n- platform: linux\n  architectures: [amd64]\n"), 0644))
+		require.NoError(t, fs.WriteFile(path.Join(dir, "template.yml"), []byte(`tool:
+  name: jq
+  version: "{{ .version }}"
+  targets:
+  - platform: linux
+    architecture: amd64
+    executables: [jq]
+    steps:
+    - action: download
+      with:
+        url: https://github.com/jqlang/jq/releases/download/jq-{{ .version }}/jq-linux64
+        out: jq
+`), 0644))
+		oldTag, newTag := "jq-1.6", "jq-1.8.1"
+		client := &githubrelease.FakeGitHub{Releases: []*github.RepositoryRelease{
+			{TagName: &oldTag}, {TagName: &newTag},
+		}}
+		provider := githubrelease.NewProviderWithClientFactory(func(string) githubrelease.GitHub {
+			return client
+		}, logger)
+		updater := feed.NewUpdateTools(
+			feedfs.NewLocalServiceFactory(fs, path, logger),
+			resource.NewFactory(provider),
+			newInterpolator(h.Env(), configv1.Config{}),
+			logger,
+		)
+		response, err := updater.Execute(&feed.UpdateToolsRequest{Directory: root, Tool: "jq"})
+		require.NoError(t, err)
+		require.Equal(t, 1, response.Updated)
+		manifest, err := fs.ReadFile(path.Join(dir, "1.8.1", "tool.yml"))
+		require.NoError(t, err)
+		require.Contains(t, string(manifest), "releases/download/jq-1.8.1/jq-linux64")
+		state, err := fs.ReadFile(path.Join(dir, "state.yml"))
+		require.NoError(t, err)
+		require.Contains(t, string(state), "1.8.1")
+		exists, err := fs.Exists(path.Join(dir, "1.6.0", "tool.yml"))
+		require.NoError(t, err)
+		require.False(t, exists)
+	})
+
 	t.Run("generates new version from github release", func(t *testing.T) {
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := h.FS()

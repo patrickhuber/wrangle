@@ -100,15 +100,7 @@ A feed is a Git repository with a top-level `feed` directory, a directory for
 each tool, and a directory under that for each version, for example
 `feed/wrangle/0.9.0`.
 
-Generate or update manifests in a local checkout:
-
-```bash
-wrangle feed generate --directory <checkout>
-wrangle feed generate --directory <checkout> --tool <name>
-```
-
-Omit `--directory` to use the current directory. `--tool` limits generation to
-one tool.
+See the [feed guide](docs/feeds.md) for feed structure and generation.
 
 ## Vaults and interpolation
 
