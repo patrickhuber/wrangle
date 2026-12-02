@@ -113,10 +113,10 @@ func TestDefaultPaths(t *testing.T) {
 			},
 		},
 		{
-			name:     "packages_path",
-			expected: "/opt/wrangle/packages",
+			name:     "tools_path",
+			expected: "/opt/wrangle/tools",
 			actual: func(fp filepath.Provider) string {
-				return GetDefaultPackagesPath(fp, "/opt/wrangle")
+				return GetDefaultToolsPath(fp, "/opt/wrangle")
 			},
 		},
 	}

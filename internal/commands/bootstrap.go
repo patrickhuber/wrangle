@@ -13,8 +13,8 @@ import (
 var Bootstrap = &cli.Command{
 	Name:        "bootstrap",
 	Action:      BootstrapAction,
-	Description: "bootstrap creates the global configuration file and installs the base packages",
-	Usage:       "create configuration files and installs the base packages",
+	Description: "create configuration files and restore configured tools",
+	Usage:       "create configuration files and restore configured tools",
 	Flags: []cli.Flag{
 		&cli.BoolFlag{
 			Name:    "force",

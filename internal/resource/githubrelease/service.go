@@ -72,6 +72,13 @@ func (s *service) Check(request *CheckRequest) (*CheckResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	var versionRegex *regexp.Regexp
+	if request.Source.VersionRegex != "" {
+		versionRegex, err = regexp.Compile(request.Source.VersionRegex)
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	// iterate over the releases, convert to versions
 	// once converted, check if it is greater than the request version
@@ -86,8 +93,19 @@ func (s *service) Check(request *CheckRequest) (*CheckResponse, error) {
 		}
 
 		v, err := semver.NewVersion(releaseVersionString)
+		versionID := ""
+		if err != nil && versionRegex != nil {
+			match := versionRegex.FindStringIndex(releaseVersionString)
+			if match != nil && match[1] == len(releaseVersionString) {
+				versionID = releaseVersionString[match[0]:match[1]]
+				v, err = semver.NewVersion(versionID)
+			}
+		}
 		if err != nil {
 			continue
+		}
+		if versionID == "" {
+			versionID = v.String()
 		}
 
 		// current version >= new version
@@ -95,7 +113,7 @@ func (s *service) Check(request *CheckRequest) (*CheckResponse, error) {
 			continue
 		}
 
-		version := &Version{ID: v.String()}
+		version := &Version{ID: versionID}
 		versions = append(versions, version)
 	}
 

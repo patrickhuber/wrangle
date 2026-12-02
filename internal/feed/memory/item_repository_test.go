@@ -22,7 +22,7 @@ func TestItemRepository(t *testing.T) {
 func setupItemRepository() feed.ItemRepository {
 	items := map[string]*feed.Item{}
 	for _, i := range conformance.GetItemList() {
-		items[i.Package.Name] = i
+		items[i.Tool.Name] = i
 	}
 	repo := memory.NewItemRepository(items)
 	return repo

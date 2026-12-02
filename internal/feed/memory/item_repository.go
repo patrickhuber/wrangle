@@ -29,6 +29,6 @@ func (r *itemRepository) List(options ...feed.ItemGetOption) ([]*feed.Item, erro
 }
 
 func (r *itemRepository) Save(item *feed.Item, option ...feed.ItemSaveOption) error {
-	r.items[item.Package.Name] = item
+	r.items[item.Tool.Name] = item
 	return nil
 }

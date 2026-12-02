@@ -42,14 +42,14 @@ func (p *extractProvider) Execute(t *Action, ctx *Metadata) error {
 		return err
 	}
 
-	archive := p.path.Join(ctx.PackageVersionPath, extract.Details.Archive)
-	p.logger.Debugf("extracting %s to %s", archive, ctx.PackageVersionPath)
+	archive := p.path.Join(ctx.ToolVersionPath, extract.Details.Archive)
+	p.logger.Debugf("extracting %s to %s", archive, ctx.ToolVersionPath)
 
 	provider, err := p.factory.Select(extract.Details.Archive)
 	if err != nil {
 		return err
 	}
-	return provider.Extract(archive, ctx.PackageVersionPath, extract.Details.Out)
+	return provider.Extract(archive, ctx.ToolVersionPath, extract.Details.Out)
 }
 
 func (p *extractProvider) Encode(t *Action) (*Extract, error) {

@@ -57,7 +57,7 @@ echo "extracting: ${ARCHIVE}"
 mkdir -p ${ARCHIVE_NAME}
 tar xvzf ${ARCHIVE} -C ${ARCHIVE_NAME} 
 
-# create the global configuration and install packages
+# create the global configuration and install tools
 echo "installing"
 export WRANGLE_LOG_LEVEL=debug
 sudo ${ARCHIVE_NAME}/wrangle bootstrap

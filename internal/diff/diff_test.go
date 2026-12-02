@@ -12,13 +12,14 @@ import (
 	"github.com/patrickhuber/go-cross/os"
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/patrickhuber/go-di"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/diff"
 	"github.com/patrickhuber/wrangle/internal/envdiff"
 	"github.com/patrickhuber/wrangle/internal/global"
 	"github.com/patrickhuber/wrangle/internal/interpolate"
-	"github.com/patrickhuber/wrangle/internal/stores"
-	"github.com/patrickhuber/wrangle/internal/stores/memory"
+	"github.com/patrickhuber/wrangle/internal/vaults"
+	"github.com/patrickhuber/wrangle/internal/vaults/memory"
 )
 
 func TestDiff(t *testing.T) {
@@ -47,8 +48,8 @@ func TestDiff(t *testing.T) {
 			Value: envDiff,
 		})
 
-	cfg := config.Config{
-		Spec: config.Spec{
+	cfg := configv1.Config{
+		Spec: configv1.Spec{
 			Environment: map[string]string{
 				"TEST":                 "TEST",
 				global.EnvSystemConfig: "/home/fake/.wrangle/config.yml",
@@ -90,13 +91,13 @@ func TestDiffVariableReplacement(t *testing.T) {
 		Value: envDiff,
 	})
 
-	cfg := config.Config{
-		Spec: config.Spec{
+	cfg := configv1.Config{
+		Spec: configv1.Spec{
 			Environment: map[string]string{
 				"TEST":                 "((key))",
 				global.EnvSystemConfig: "/home/fake/.wrangle/config.yml",
 			},
-			Stores: []config.Store{
+			Vaults: []configv1.Vault{
 				{
 					Type: "memory",
 					Name: "memory",
@@ -166,8 +167,8 @@ func TestDiffDifferentDir(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 
-			container := setup(config.Config{
-				Spec: config.Spec{
+			container := setup(configv1.Config{
+				Spec: configv1.Spec{
 					Environment: map[string]string{
 						global.EnvSystemConfig: "/home/fake/.wrangle/config.yml",
 					},
@@ -236,7 +237,7 @@ func apply(changes []envdiff.Change, e env.Environment) {
 	}
 }
 
-func setup(cfg config.Config) di.Container {
+func setup(cfg configv1.Config) di.Container {
 	target := cross.NewTest(platform.Linux, arch.AMD64)
 	container := di.NewContainer()
 	di.RegisterInstance(container, target.Console())
@@ -245,11 +246,11 @@ func setup(cfg config.Config) di.Container {
 	di.RegisterInstance(container, target.Env())
 	di.RegisterInstance(container, target.Path())
 	di.RegisterInstance(container, config.NewMock(cfg))
-	di.RegisterInstance(container, stores.NewRegistry(
-		[]stores.Factory{
+	di.RegisterInstance(container, vaults.NewRegistry(
+		[]vaults.Factory{
 			memory.NewFactory(),
 		}))
-	container.RegisterConstructor(stores.NewService)
+	container.RegisterConstructor(vaults.NewService)
 	container.RegisterConstructor(interpolate.NewService)
 	container.RegisterConstructor(diff.NewService)
 	return container

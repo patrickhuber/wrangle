@@ -10,6 +10,7 @@ import (
 	"github.com/patrickhuber/go-cross/os"
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/patrickhuber/go-di"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/bootstrap"
 	"github.com/patrickhuber/wrangle/internal/commands"
 	"github.com/patrickhuber/wrangle/internal/config"
@@ -84,7 +85,7 @@ spec:
 	userConfigPath := cfg.Spec.Environment[global.EnvUserConfig]
 	userCfg, err := config.ReadFile(fs, userConfigPath)
 	require.NoError(t, err)
-	userCfg.Spec.Stores = []config.Store{{
+	userCfg.Spec.Vaults = []configv1.Vault{{
 		Name: "env",
 		Type: "env",
 		Properties: map[string]any{
@@ -95,7 +96,7 @@ spec:
 
 	cfg, err = configuration.Get()
 	require.NoError(t, err)
-	require.Len(t, cfg.Spec.Stores, 1)
+	require.Len(t, cfg.Spec.Vaults, 1)
 
 	exportCmd := &commands.ConfigExportCommand{
 		Export: export,

@@ -9,8 +9,8 @@ import (
 	"github.com/go-git/go-billy/v5/util"
 	"github.com/patrickhuber/go-cross/filepath"
 	"github.com/patrickhuber/go-log"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
-	"github.com/patrickhuber/wrangle/internal/packages"
 	"gopkg.in/yaml.v3"
 )
 
@@ -55,11 +55,11 @@ func (r *itemRepository) List(options ...feed.ItemGetOption) ([]*feed.Item, erro
 			resourcePath := r.path.Join(r.GetItemPath(f.Name()), ResourceFile)
 			_, err := r.fs.Stat(resourcePath)
 			if errors.Is(err, fs.ErrNotExist) {
-				r.logger.Infof("skipping feed package %s: missing %s", f.Name(), ResourceFile)
+				r.logger.Infof("skipping feed tool %s: missing %s", f.Name(), ResourceFile)
 				continue
 			}
 			if err != nil {
-				return nil, fmt.Errorf("check resource file for package %s: %w", f.Name(), err)
+				return nil, fmt.Errorf("check resource file for tool %s: %w", f.Name(), err)
 			}
 		}
 		item, err := r.Get(f.Name(), options...)
@@ -73,17 +73,17 @@ func (r *itemRepository) List(options ...feed.ItemGetOption) ([]*feed.Item, erro
 
 func (r *itemRepository) Get(name string, options ...feed.ItemGetOption) (*feed.Item, error) {
 	r.logger.Tracef("itemRepository.Get %s", name)
-	packagePath := r.path.Join(r.workingDirectory, name)
-	_, err := r.fs.Stat(packagePath)
+	toolPath := r.path.Join(r.workingDirectory, name)
+	_, err := r.fs.Stat(toolPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("%w : package %s %w", feed.ErrNotFound, name, err)
+		return nil, fmt.Errorf("%w : tool %s %w", feed.ErrNotFound, name, err)
 	}
 
 	if err != nil {
 		return nil, err
 	}
 	item := &feed.Item{
-		Package: &packages.Package{
+		Tool: &toolsv1.Tool{
 			Name: name,
 		},
 	}
@@ -131,30 +131,30 @@ func (r *itemRepository) Get(name string, options ...feed.ItemGetOption) (*feed.
 	return item, nil
 }
 
-func (r *itemRepository) getPlatforms(packageName string) ([]*feed.Platform, error) {
+func (r *itemRepository) getPlatforms(toolName string) ([]*feed.Platform, error) {
 	platforms := &feed.Platforms{
 		Platforms: []*feed.Platform{},
 	}
-	err := r.getObject(packageName, PlatformsFile, &platforms)
+	err := r.getObject(toolName, PlatformsFile, &platforms)
 	return platforms.Platforms, err
 }
 
-func (r *itemRepository) getState(packageName string) (*feed.State, error) {
+func (r *itemRepository) getState(toolName string) (*feed.State, error) {
 	state := &feed.State{}
-	err := r.getObject(packageName, StateFile, state)
+	err := r.getObject(toolName, StateFile, state)
 	return state, err
 }
 
-func (r *itemRepository) getTemplate(packageName string) (string, error) {
-	content, err := r.readFile(packageName, TemplateFile)
+func (r *itemRepository) getTemplate(toolName string) (string, error) {
+	content, err := r.readFile(toolName, TemplateFile)
 	if err != nil {
 		return "", err
 	}
 	return string(content), nil
 }
 
-func (r *itemRepository) getResource(packageName string) (*feed.ResourceConfig, error) {
-	content, err := r.readFile(packageName, ResourceFile)
+func (r *itemRepository) getResource(toolName string) (*feed.ResourceConfig, error) {
+	content, err := r.readFile(toolName, ResourceFile)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
@@ -168,8 +168,8 @@ func (r *itemRepository) getResource(packageName string) (*feed.ResourceConfig, 
 	return wrapper.Resource, nil
 }
 
-func (r *itemRepository) getObject(packageName, fileName string, out any) error {
-	content, err := r.readFile(packageName, fileName)
+func (r *itemRepository) getObject(toolName, fileName string, out any) error {
+	content, err := r.readFile(toolName, fileName)
 	if err != nil {
 		return err
 	}
@@ -185,13 +185,13 @@ func (r *itemRepository) readFile(name, fileName string) ([]byte, error) {
 	filePath := r.path.Join(itemPath, fileName)
 	data, err := util.ReadFile(r.fs, filePath)
 	if err != nil {
-		return nil, fmt.Errorf("reading %s for package %s: %w", filePath, name, err)
+		return nil, fmt.Errorf("reading %s for tool %s: %w", filePath, name, err)
 	}
 	return data, nil
 }
 
 func (r *itemRepository) Save(item *feed.Item, options ...feed.ItemSaveOption) error {
-	err := r.fs.MkdirAll(r.GetItemPath(item.Package.Name), 0775)
+	err := r.fs.MkdirAll(r.GetItemPath(item.Tool.Name), 0775)
 	if err != nil {
 		return err
 	}
@@ -205,49 +205,49 @@ func (r *itemRepository) Save(item *feed.Item, options ...feed.ItemSaveOption) e
 	}
 
 	if include.Platforms {
-		err = r.SavePlatforms(item.Package.Name, item.Platforms)
+		err = r.SavePlatforms(item.Tool.Name, item.Platforms)
 		if err != nil {
 			return err
 		}
 	}
 
 	if include.State {
-		err = r.SaveState(item.Package.Name, item.State)
+		err = r.SaveState(item.Tool.Name, item.State)
 		if err != nil {
 			return err
 		}
 	}
 
 	if !include.Template {
-		err = r.SaveTemplate(item.Package.Name, item.Template)
+		err = r.SaveTemplate(item.Tool.Name, item.Template)
 		if err != nil {
 			return err
 		}
 	}
-	return r.SaveTemplate(item.Package.Name, item.Template)
+	return r.SaveTemplate(item.Tool.Name, item.Template)
 }
 
-func (r *itemRepository) SavePlatforms(packageName string, platforms []*feed.Platform) error {
+func (r *itemRepository) SavePlatforms(toolName string, platforms []*feed.Platform) error {
 	p := &feed.Platforms{
 		Platforms: platforms,
 	}
-	return r.SaveObject(packageName, PlatformsFile, p)
+	return r.SaveObject(toolName, PlatformsFile, p)
 }
 
-func (r *itemRepository) SaveState(packageName string, state *feed.State) error {
-	return r.SaveObject(packageName, StateFile, state)
+func (r *itemRepository) SaveState(toolName string, state *feed.State) error {
+	return r.SaveObject(toolName, StateFile, state)
 }
 
-func (r *itemRepository) SaveTemplate(packageName string, template string) error {
-	return r.WriteFile(packageName, TemplateFile, []byte(template))
+func (r *itemRepository) SaveTemplate(toolName string, template string) error {
+	return r.WriteFile(toolName, TemplateFile, []byte(template))
 }
 
-func (r *itemRepository) SaveObject(packageName string, fileName string, object any) error {
+func (r *itemRepository) SaveObject(toolName string, fileName string, object any) error {
 	content, err := yaml.Marshal(object)
 	if err != nil {
 		return err
 	}
-	return r.WriteFile(packageName, fileName, content)
+	return r.WriteFile(toolName, fileName, content)
 }
 
 func (r *itemRepository) WriteFile(name string, fileName string, content []byte) error {

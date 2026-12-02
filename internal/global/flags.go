@@ -3,7 +3,7 @@ package global
 const (
 	FlagBin          = "bin"
 	FlagRoot         = "root"
-	FlagPackages     = "packages"
+	FlagTools        = "tools"
 	FlagSystemConfig = "system"
 	FlagUserConfig   = "user"
 	FlagOutput       = "output"

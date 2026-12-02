@@ -11,6 +11,7 @@ import (
 	"github.com/patrickhuber/go-cross/fs"
 	"github.com/patrickhuber/go-log"
 	"github.com/patrickhuber/go-shellhook"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/global"
 	"github.com/patrickhuber/wrangle/internal/oldfile"
@@ -125,7 +126,7 @@ func (s *service) getTemplate(shell string) (string, error) {
 	return "", fmt.Errorf("unable to find shim template for shell %s", shell)
 }
 
-func (s *service) getShimPath(cfg config.Config, shell string, executable string) string {
+func (s *service) getShimPath(cfg configv1.Config, shell string, executable string) string {
 	fileName := s.path.Base(executable)
 	if shell == shellhook.Powershell {
 		ext := s.path.Ext(fileName)

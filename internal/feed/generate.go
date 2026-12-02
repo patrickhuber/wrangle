@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"text/template"
 
-	"github.com/patrickhuber/wrangle/internal/packages"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 )
 
 type GenerateRequest struct {
@@ -13,12 +13,12 @@ type GenerateRequest struct {
 }
 
 type GenerateItem struct {
-	Package   *GeneratePackage
+	Tool      *GenerateTool
 	Platforms []*GeneratePlatform
 	Template  string
 }
 
-type GeneratePackage struct {
+type GenerateTool struct {
 	Name     string
 	Versions []string
 }
@@ -29,7 +29,7 @@ type GeneratePlatform struct {
 }
 
 type GenerateResponse struct {
-	Packages []*packages.Package
+	Tools []*toolsv1.Tool
 }
 
 type GenerateVersion struct {
@@ -44,7 +44,7 @@ func Generate(request *GenerateRequest) (*GenerateResponse, error) {
 	if len(request.Items) == 0 {
 		return &GenerateResponse{}, nil
 	}
-	packageList := []*packages.Package{}
+	toolList := []*toolsv1.Tool{}
 	for _, i := range request.Items {
 		templateString := i.Template
 		tmpl := template.New("template")
@@ -53,8 +53,8 @@ func Generate(request *GenerateRequest) (*GenerateResponse, error) {
 			return nil, err
 		}
 
-		versionList := []*packages.Version{}
-		for _, v := range i.Package.Versions {
+		versionList := []*toolsv1.Version{}
+		for _, v := range i.Tool.Versions {
 
 			writer := &bytes.Buffer{}
 			data := map[string]any{
@@ -65,19 +65,19 @@ func Generate(request *GenerateRequest) (*GenerateResponse, error) {
 			if err != nil {
 				return nil, err
 			}
-			version := &packages.Version{
+			version := &toolsv1.Version{
 				Version: v,
 			}
 			versionList = append(versionList, version)
 		}
 
-		pkg := &packages.Package{
-			Name:     i.Package.Name,
+		tool := &toolsv1.Tool{
+			Name:     i.Tool.Name,
 			Versions: versionList,
 		}
-		packageList = append(packageList, pkg)
+		toolList = append(toolList, tool)
 	}
 	return &GenerateResponse{
-		Packages: packageList,
+		Tools: toolList,
 	}, nil
 }

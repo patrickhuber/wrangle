@@ -5,34 +5,35 @@ import (
 	"fmt"
 
 	"github.com/go-viper/mapstructure/v2"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
-	"github.com/patrickhuber/wrangle/internal/stores"
 	"github.com/patrickhuber/wrangle/internal/template"
+	"github.com/patrickhuber/wrangle/internal/vaults"
 )
 
 type Service interface {
-	Execute() (config.Config, error)
+	Execute() (configv1.Config, error)
 	Interpolate(value any) (any, error)
 }
 
 type service struct {
 	configuration config.Service
-	stores        stores.Service
+	vaults        vaults.Service
 }
 
-func NewService(configuration config.Service, stores stores.Service) Service {
+func NewService(configuration config.Service, vaults vaults.Service) Service {
 	return &service{
 		configuration: configuration,
-		stores:        stores,
+		vaults:        vaults,
 	}
 }
 
-func (i *service) Execute() (config.Config, error) {
+func (i *service) Execute() (configv1.Config, error) {
 	cfg, err := i.configuration.Get()
 	if err != nil {
-		return config.Config{}, err
+		return configv1.Config{}, err
 	}
-	if len(cfg.Spec.Stores) == 0 {
+	if len(cfg.Spec.Vaults) == 0 {
 		return cfg, nil
 	}
 
@@ -41,30 +42,30 @@ func (i *service) Execute() (config.Config, error) {
 	{
 		bytes, err := json.Marshal(cfg.Spec)
 		if err != nil {
-			return config.Config{}, err
+			return configv1.Config{}, err
 		}
 		if err := json.Unmarshal(bytes, &specMap); err != nil {
-			return config.Config{}, err
+			return configv1.Config{}, err
 		}
 	}
 
 	value, err := i.interpolate(cfg, specMap)
 	if err != nil {
-		return config.Config{}, err
+		return configv1.Config{}, err
 	}
 
 	valueMap, ok := value.(map[string]any)
 	if !ok {
-		return config.Config{}, fmt.Errorf("unexpected evaluation result type %T", value)
+		return configv1.Config{}, fmt.Errorf("unexpected evaluation result type %T", value)
 	}
 
-	var spec config.Spec
+	var spec configv1.Spec
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{Result: &spec})
 	if err != nil {
-		return config.Config{}, err
+		return configv1.Config{}, err
 	}
 	if err := decoder.Decode(valueMap); err != nil {
-		return config.Config{}, err
+		return configv1.Config{}, err
 	}
 
 	cfg.Spec = spec
@@ -79,7 +80,7 @@ func (i *service) Interpolate(value any) (any, error) {
 	return i.interpolate(cfg, value)
 }
 
-func (i *service) interpolate(cfg config.Config, value any) (any, error) {
+func (i *service) interpolate(cfg configv1.Config, value any) (any, error) {
 	layers, providers, err := i.createVariableProviders(cfg)
 	if err != nil {
 		return nil, err
@@ -134,30 +135,30 @@ func (i *service) interpolate(cfg config.Config, value any) (any, error) {
 	return lastResult.Value, nil
 }
 
-func (i *service) createVariableProviders(cfg config.Config) ([][]string, map[string]template.VariableProvider, error) {
-	layers, err := topologicalLayers(cfg.Spec.Stores)
+func (i *service) createVariableProviders(cfg configv1.Config) ([][]string, map[string]template.VariableProvider, error) {
+	layers, err := topologicalLayers(cfg.Spec.Vaults)
 	if err != nil {
 		return nil, nil, err
 	}
 
 	providers := map[string]template.VariableProvider{}
-	for _, store := range cfg.Spec.Stores {
-		s, err := i.stores.Get(store.Name)
+	for _, vault := range cfg.Spec.Vaults {
+		s, err := i.vaults.Get(vault.Name)
 		if err != nil {
 			return nil, nil, err
 		}
-		providers[store.Name] = storeToProvider{store: s}
+		providers[vault.Name] = vaultToProvider{vault: s}
 	}
 
 	return layers, providers, nil
 }
 
-type storeToProvider struct {
-	store stores.Store
+type vaultToProvider struct {
+	vault vaults.Vault
 }
 
-func (stp storeToProvider) List() ([]string, error) {
-	result, err := stp.store.List()
+func (vp vaultToProvider) List() ([]string, error) {
+	result, err := vp.vault.List()
 	if err != nil {
 		return nil, err
 	}
@@ -168,19 +169,19 @@ func (stp storeToProvider) List() ([]string, error) {
 	return names, nil
 }
 
-func (stp storeToProvider) Get(key string) (any, bool, error) {
-	k, err := stores.ParseKey(key)
+func (vp vaultToProvider) Get(key string) (any, bool, error) {
+	k, err := vaults.ParseKey(key)
 	if err != nil {
 		return nil, false, err
 	}
-	return stp.store.Get(k)
+	return vp.vault.Get(k)
 }
 
-func topologicalLayers(storesCfg []config.Store) ([][]string, error) {
+func topologicalLayers(vaultsCfg []configv1.Vault) ([][]string, error) {
 	graph := map[string][]string{}
 	indegree := map[string]int{}
 
-	for _, s := range storesCfg {
+	for _, s := range vaultsCfg {
 		graph[s.Name] = append(graph[s.Name], s.Dependencies...)
 		if _, ok := indegree[s.Name]; !ok {
 			indegree[s.Name] = 0
@@ -194,10 +195,10 @@ func topologicalLayers(storesCfg []config.Store) ([][]string, error) {
 	}
 
 	// detect missing dependencies
-	for _, s := range storesCfg {
+	for _, s := range vaultsCfg {
 		for _, dep := range s.Dependencies {
 			if _, ok := graph[dep]; !ok {
-				return nil, fmt.Errorf("store '%s' depends on unknown store '%s'", s.Name, dep)
+				return nil, fmt.Errorf("vault '%s' depends on unknown vault '%s'", s.Name, dep)
 			}
 		}
 	}
@@ -219,10 +220,10 @@ func topologicalLayers(storesCfg []config.Store) ([][]string, error) {
 		for _, name := range layer {
 			// mark as processed by setting indegree to -1
 			indegree[name] = -1
-			for storeName, deps := range graph {
+			for vaultName, deps := range graph {
 				for _, dep := range deps {
 					if dep == name {
-						indegree[storeName] = indegree[storeName] - 1
+						indegree[vaultName] = indegree[vaultName] - 1
 					}
 				}
 			}
@@ -231,7 +232,7 @@ func topologicalLayers(storesCfg []config.Store) ([][]string, error) {
 	}
 
 	if processed != len(indegree) {
-		return nil, fmt.Errorf("store dependency cycle detected")
+		return nil, fmt.Errorf("vault dependency cycle detected")
 	}
 
 	return layers, nil

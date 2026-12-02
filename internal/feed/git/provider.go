@@ -3,7 +3,7 @@ package git
 import (
 	"github.com/patrickhuber/go-cross/filepath"
 	"github.com/patrickhuber/go-log"
-	"github.com/patrickhuber/wrangle/internal/config"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
 )
 
@@ -25,7 +25,7 @@ func (p *provider) Type() string {
 	return ProviderType
 }
 
-func (p *provider) Create(f config.Feed) (feed.Service, error) {
+func (p *provider) Create(f configv1.Feed) (feed.Service, error) {
 	if f.Type == p.Type() {
 		return NewServiceFromURL(f.Name, f.URI, p.path, p.logger)
 	}

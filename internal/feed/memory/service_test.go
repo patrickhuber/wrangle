@@ -15,9 +15,9 @@ func TestService(t *testing.T) {
 		service := memory.NewService("test", logger, items...)
 		return conformance.NewServiceTester(service)
 	}
-	t.Run("can list all packages", func(t *testing.T) {
+	t.Run("can list all tools", func(t *testing.T) {
 		tester := setup()
-		tester.CanListAllPackages(t)
+		tester.CanListAllTools(t)
 	})
 	t.Run("can return latest version", func(t *testing.T) {
 		tester := setup()

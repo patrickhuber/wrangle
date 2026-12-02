@@ -8,6 +8,7 @@ import (
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/patrickhuber/go-log"
 	"github.com/patrickhuber/go-shellhook"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/fixtures"
 	"github.com/patrickhuber/wrangle/internal/global"
@@ -45,31 +46,31 @@ func TestShim(t *testing.T) {
 			require.NoError(t, err)
 
 			binDirectory := config.GetDefaultBinPath(path, root)
-			packagesDirectory := config.GetDefaultPackagesPath(path, root)
+			toolsDirectory := config.GetDefaultToolsPath(path, root)
 
-			cfg := config.Config{
-				Spec: config.Spec{
+			cfg := configv1.Config{
+				Spec: configv1.Spec{
 					Environment: map[string]string{
-						global.EnvBin:      binDirectory,
-						global.EnvPackages: packagesDirectory,
+						global.EnvBin:   binDirectory,
+						global.EnvTools: toolsDirectory,
 					},
 				},
 			}
 			configuration := config.NewMock(cfg)
 
-			packageName := "test"
-			packageVersion := "1.0.0"
+			toolName := "test"
+			toolVersion := "1.0.0"
 
-			err = fs.MkdirAll(path.Join(packagesDirectory, packageName, packageVersion), 0775)
+			err = fs.MkdirAll(path.Join(toolsDirectory, toolName, toolVersion), 0775)
 			require.NoError(t, err)
 
-			err = fs.WriteFile(path.Join(packagesDirectory, packageName, packageVersion, test.exeName), []byte{}, 0775)
+			err = fs.WriteFile(path.Join(toolsDirectory, toolName, toolVersion, test.exeName), []byte{}, 0775)
 			require.NoError(t, err)
 
 			req := &shim.Request{
 				Shell: test.shell,
 				Executables: []string{
-					path.Join(packagesDirectory, packageName, packageVersion, test.exeName),
+					path.Join(toolsDirectory, toolName, toolVersion, test.exeName),
 				},
 			}
 

@@ -58,6 +58,48 @@ func TestService(t *testing.T) {
 		require.Equal(t, 1, len(response.Versions))
 		require.Equal(t, "1.11.1", response.Versions[0].ID)
 	})
+	t.Run("extracts versions from prefixed tags", func(t *testing.T) {
+		service := setup([]string{"jq-1.5", "jq-1.6", "jq-1.7rc2", "jq-1.8.1", "jq-2.0.0-rc1", "jq-invalid"})
+		response, err := service.Check(&githubrelease.CheckRequest{
+			Source: githubrelease.Source{
+				VersionRegex: `[0-9]+\.[0-9]+(\.[0-9]+)?`,
+			},
+			Version: githubrelease.Version{ID: "1.6"},
+		})
+		require.NoError(t, err)
+		require.Equal(t, []*githubrelease.Version{{ID: "1.6"}, {ID: "1.8.1"}}, response.Versions)
+	})
+	t.Run("applies tag filter separately from version extraction", func(t *testing.T) {
+		service := setup([]string{"jq-1.8.1", "other-1.9.0"})
+		response, err := service.Check(&githubrelease.CheckRequest{
+			Source: githubrelease.Source{
+				TagFilter:    `^jq-`,
+				VersionRegex: `[0-9]+\.[0-9]+\.[0-9]+`,
+			},
+		})
+		require.NoError(t, err)
+		require.Equal(t, []*githubrelease.Version{{ID: "1.8.1"}}, response.Versions)
+	})
+	t.Run("preserves prerelease in parseable tags", func(t *testing.T) {
+		service := setup([]string{"v1.2.3-rc1"})
+		response, err := service.Check(&githubrelease.CheckRequest{
+			Source: githubrelease.Source{
+				VersionRegex: `[0-9]+\.[0-9]+\.[0-9]+`,
+			},
+		})
+		require.NoError(t, err)
+		require.Equal(t, []*githubrelease.Version{{ID: "1.2.3-rc1"}}, response.Versions)
+	})
+	t.Run("extracts a prefixed prerelease when the regex includes its suffix", func(t *testing.T) {
+		service := setup([]string{"jq-1.8.1-rc1"})
+		response, err := service.Check(&githubrelease.CheckRequest{
+			Source: githubrelease.Source{
+				VersionRegex: `[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?`,
+			},
+		})
+		require.NoError(t, err)
+		require.Equal(t, []*githubrelease.Version{{ID: "1.8.1-rc1"}}, response.Versions)
+	})
 }
 
 func TestServiceSkipsMissingRepository(t *testing.T) {

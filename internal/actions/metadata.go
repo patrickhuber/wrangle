@@ -2,17 +2,17 @@ package actions
 
 import (
 	"github.com/patrickhuber/go-cross/filepath"
-	"github.com/patrickhuber/wrangle/internal/config"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/global"
 )
 
-// Metadata defines the context for a package
+// Metadata defines the context for a tool
 type Metadata struct {
-	Name                       string
-	Version                    string
-	PackagePath                string
-	PackageVersionPath         string
-	PackageVersionManifestPath string
+	Name                    string
+	Version                 string
+	ToolPath                string
+	ToolVersionPath         string
+	ToolVersionManifestPath string
 }
 
 type metadataProvider struct {
@@ -20,7 +20,7 @@ type metadataProvider struct {
 }
 
 type MetadataProvider interface {
-	Get(cfg *config.Config, name, version string) *Metadata
+	Get(cfg *configv1.Config, name, version string) *Metadata
 }
 
 func NewMetadataProvider(path filepath.Provider) MetadataProvider {
@@ -29,17 +29,17 @@ func NewMetadataProvider(path filepath.Provider) MetadataProvider {
 	}
 }
 
-func (p *metadataProvider) Get(cfg *config.Config, name, version string) *Metadata {
-	envPackages := cfg.Spec.Environment[global.EnvPackages]
-	packagePath := p.path.Join(envPackages, name)
-	packageVersionPath := p.path.Join(packagePath, version)
-	packageManifestName := "package.yml"
-	packageVersionManifestPath := p.path.Join(packageVersionPath, packageManifestName)
+func (p *metadataProvider) Get(cfg *configv1.Config, name, version string) *Metadata {
+	envTools := cfg.Spec.Environment[global.EnvTools]
+	toolPath := p.path.Join(envTools, name)
+	toolVersionPath := p.path.Join(toolPath, version)
+	toolManifestName := "tool.yml"
+	toolVersionManifestPath := p.path.Join(toolVersionPath, toolManifestName)
 	return &Metadata{
-		Name:                       name,
-		Version:                    version,
-		PackagePath:                packagePath,
-		PackageVersionPath:         packageVersionPath,
-		PackageVersionManifestPath: packageVersionManifestPath,
+		Name:                    name,
+		Version:                 version,
+		ToolPath:                toolPath,
+		ToolVersionPath:         toolVersionPath,
+		ToolVersionManifestPath: toolVersionManifestPath,
 	}
 }
