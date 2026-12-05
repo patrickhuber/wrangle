@@ -40,27 +40,27 @@ func (s *service) Execute(r *Request) error {
 		return fmt.Errorf("RestoreService : unable to get configuration: %w", err)
 	}
 
-	if len(cfg.Spec.Packages) == 0 {
-		s.log.Infof("no packages found in configuration")
+	if len(cfg.Spec.Tools) == 0 {
+		s.log.Infof("no tools found in configuration")
 		return nil
 	}
 
 	var errors []error
-	for _, pkg := range cfg.Spec.Packages {
-		s.log.Infof("restoring package %s@%s", pkg.Name, pkg.Version)
+	for _, tool := range cfg.Spec.Tools {
+		s.log.Infof("restoring tool %s@%s", tool.Name, tool.Version)
 		err := s.install.Execute(&install.Request{
-			Package: pkg.Name,
-			Version: pkg.Version,
+			Tool:    tool.Name,
+			Version: tool.Version,
 			Force:   r.Force,
 		})
 		if err != nil {
-			s.log.Warnf("failed to restore package %s@%s: %v", pkg.Name, pkg.Version, err)
-			errors = append(errors, fmt.Errorf("package %s@%s: %w", pkg.Name, pkg.Version, err))
+			s.log.Warnf("failed to restore tool %s@%s: %v", tool.Name, tool.Version, err)
+			errors = append(errors, fmt.Errorf("tool %s@%s: %w", tool.Name, tool.Version, err))
 		}
 	}
 
 	if len(errors) > 0 {
-		return fmt.Errorf("RestoreService : %d package(s) failed to restore", len(errors))
+		return fmt.Errorf("RestoreService : %d tool(s) failed to restore", len(errors))
 	}
 	return nil
 }

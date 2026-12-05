@@ -11,8 +11,8 @@ import (
 	"github.com/patrickhuber/go-cross/filepath"
 	"github.com/patrickhuber/go-cross/platform"
 	"github.com/patrickhuber/go-log"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
-	"github.com/patrickhuber/wrangle/internal/packages"
 	"gopkg.in/yaml.v3"
 )
 
@@ -32,14 +32,14 @@ func NewVersionRepository(fs billy.Filesystem, logger log.Logger, path filepath.
 	}
 }
 
-func (s *versionRepository) List(name string) ([]*packages.Version, error) {
+func (s *versionRepository) List(name string) ([]*toolsv1.Version, error) {
 	s.logger.Tracef("versionRepository.List %s", name)
-	packageDirectory := s.path.Join(s.workingDirectory, name)
-	files, err := s.fs.ReadDir(packageDirectory)
+	toolDirectory := s.path.Join(s.workingDirectory, name)
+	files, err := s.fs.ReadDir(toolDirectory)
 	if err != nil {
 		return nil, err
 	}
-	versions := []*packages.Version{}
+	versions := []*toolsv1.Version{}
 	for _, f := range files {
 		if !f.IsDir() {
 			continue
@@ -53,28 +53,28 @@ func (s *versionRepository) List(name string) ([]*packages.Version, error) {
 	return versions, nil
 }
 
-func (s *versionRepository) Get(name string, version string) (*packages.Version, error) {
+func (s *versionRepository) Get(name string, version string) (*toolsv1.Version, error) {
 	s.logger.Tracef("versionRepository.Get %s@%s", name, version)
 	manifest, err := s.GetManifest(name, version)
 	if err != nil {
 		return nil, err
 	}
-	v := &packages.Version{
-		Version:  manifest.Package.Version,
+	v := &toolsv1.Version{
+		Version:  manifest.Tool.Version,
 		Manifest: manifest,
 	}
 	return v, nil
 }
 
-func (s *versionRepository) GetManifest(name string, version string) (*packages.Manifest, error) {
+func (s *versionRepository) GetManifest(name string, version string) (*toolsv1.Manifest, error) {
 	s.logger.Tracef("versionRepository.GetManifest %s@%s", name, version)
-	manifestPath := s.path.Join(s.workingDirectory, name, version, "package.yml")
+	manifestPath := s.path.Join(s.workingDirectory, name, version, "tool.yml")
 	content, err := util.ReadFile(s.fs, manifestPath)
 	if err != nil {
 		return nil, fmt.Errorf("%w %s", err, manifestPath)
 	}
 
-	// validate with mapstructure package
+	// validate with mapstructure tool
 	// convert to object
 	var obj any
 	err = yaml.Unmarshal(content, &obj)
@@ -83,7 +83,7 @@ func (s *versionRepository) GetManifest(name string, version string) (*packages.
 	}
 
 	// then map to struct and validate
-	manifest := &packages.Manifest{}
+	manifest := &toolsv1.Manifest{}
 	decoder, err := mapstructure.NewDecoder(&mapstructure.DecoderConfig{
 		Result:      manifest,
 		ErrorUnused: true,
@@ -96,7 +96,7 @@ func (s *versionRepository) GetManifest(name string, version string) (*packages.
 
 	err = decoder.Decode(obj)
 	if err != nil {
-		return nil, fmt.Errorf("unable to decode manifest for package '%s' version '%s' %w", name, version, err)
+		return nil, fmt.Errorf("unable to decode manifest for tool '%s' version '%s' %w", name, version, err)
 	}
 
 	return manifest, nil
@@ -112,7 +112,7 @@ func decodeHook(fromType reflect.Type, toType reflect.Type, from any) (any, erro
 	return from, nil
 }
 
-func (s *versionRepository) Save(name string, version *packages.Version) error {
+func (s *versionRepository) Save(name string, version *toolsv1.Version) error {
 	s.logger.Tracef("versionRepository.Save %s@%s", name, version.Version)
 
 	manifest := version.Manifest
@@ -128,8 +128,8 @@ func (s *versionRepository) Save(name string, version *packages.Version) error {
 		return err
 	}
 
-	versionPackagePath := s.path.Join(versionPath, "package.yml")
-	return util.WriteFile(s.fs, versionPackagePath, content, 0644)
+	versionToolPath := s.path.Join(versionPath, "tool.yml")
+	return util.WriteFile(s.fs, versionToolPath, content, 0644)
 }
 
 func (s *versionRepository) SaveRaw(name string, version string, data []byte) error {
@@ -139,8 +139,8 @@ func (s *versionRepository) SaveRaw(name string, version string, data []byte) er
 	if err != nil {
 		return err
 	}
-	versionPackagePath := s.path.Join(versionPath, "package.yml")
-	return util.WriteFile(s.fs, versionPackagePath, data, 0644)
+	versionToolPath := s.path.Join(versionPath, "tool.yml")
+	return util.WriteFile(s.fs, versionToolPath, data, 0644)
 }
 
 func (s *versionRepository) Remove(name string, version string) error {

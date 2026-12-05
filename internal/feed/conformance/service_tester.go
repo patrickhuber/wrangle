@@ -14,7 +14,7 @@ const (
 )
 
 type ServiceTester interface {
-	CanListAllPackages(t *testing.T)
+	CanListAllTools(t *testing.T)
 	CanReturnLatestVersion(t *testing.T)
 	CanReturnSpecificVersion(t *testing.T)
 	CanAddVersion(t *testing.T)
@@ -31,7 +31,7 @@ func NewServiceTester(service feed.Service) ServiceTester {
 	}
 }
 
-func (tester *serviceTester) CanListAllPackages(t *testing.T) {
+func (tester *serviceTester) CanListAllTools(t *testing.T) {
 	response, err := tester.service.List(&feed.ListRequest{})
 	require.NoError(t, err)
 	require.NotNil(t, response)
@@ -39,7 +39,7 @@ func (tester *serviceTester) CanListAllPackages(t *testing.T) {
 }
 
 func (tester *serviceTester) CanReturnLatestVersion(t *testing.T) {
-	packageName := "test"
+	toolName := "test"
 	expectedVersion := "1.0.0"
 	response, err := tester.service.List(&feed.ListRequest{
 		Where: []*feed.ItemReadAnyOf{
@@ -48,7 +48,7 @@ func (tester *serviceTester) CanReturnLatestVersion(t *testing.T) {
 					{
 						AllOf: []*feed.ItemReadPredicate{
 							{
-								Name: packageName,
+								Name: toolName,
 							},
 						},
 					},
@@ -56,12 +56,12 @@ func (tester *serviceTester) CanReturnLatestVersion(t *testing.T) {
 			},
 		},
 		Expand: &feed.ItemReadExpand{
-			Package: &feed.ItemReadExpandPackage{
-				Where: []*feed.ItemReadExpandPackageAnyOf{
+			Tool: &feed.ItemReadExpandTool{
+				Where: []*feed.ItemReadExpandToolAnyOf{
 					{
-						AnyOf: []*feed.ItemReadExpandPackageAllOf{
+						AnyOf: []*feed.ItemReadExpandToolAllOf{
 							{
-								AllOf: []*feed.ItemReadExpandPackagePredicate{
+								AllOf: []*feed.ItemReadExpandToolPredicate{
 									{
 										Latest: true,
 									},
@@ -79,18 +79,18 @@ func (tester *serviceTester) CanReturnLatestVersion(t *testing.T) {
 
 	item := response.Items[0]
 	require.NotNil(t, item)
-	require.NotNil(t, item.Package)
-	require.Equal(t, packageName, item.Package.Name)
-	require.NotNil(t, item.Package.Versions)
-	require.Equal(t, 1, len(item.Package.Versions))
+	require.NotNil(t, item.Tool)
+	require.Equal(t, toolName, item.Tool.Name)
+	require.NotNil(t, item.Tool.Versions)
+	require.Equal(t, 1, len(item.Tool.Versions))
 
-	version := item.Package.Versions[0]
+	version := item.Tool.Versions[0]
 	require.NotNil(t, version)
 	require.Equal(t, expectedVersion, version.Version)
 }
 
 func (tester *serviceTester) CanReturnSpecificVersion(t *testing.T) {
-	packageName := "test"
+	toolName := "test"
 	expectedVersion := "1.0.1"
 	response, err := tester.service.List(&feed.ListRequest{
 		Where: []*feed.ItemReadAnyOf{
@@ -99,7 +99,7 @@ func (tester *serviceTester) CanReturnSpecificVersion(t *testing.T) {
 					{
 						AllOf: []*feed.ItemReadPredicate{
 							{
-								Name: packageName,
+								Name: toolName,
 							},
 						},
 					},
@@ -107,12 +107,12 @@ func (tester *serviceTester) CanReturnSpecificVersion(t *testing.T) {
 			},
 		},
 		Expand: &feed.ItemReadExpand{
-			Package: &feed.ItemReadExpandPackage{
-				Where: []*feed.ItemReadExpandPackageAnyOf{
+			Tool: &feed.ItemReadExpandTool{
+				Where: []*feed.ItemReadExpandToolAnyOf{
 					{
-						AnyOf: []*feed.ItemReadExpandPackageAllOf{
+						AnyOf: []*feed.ItemReadExpandToolAllOf{
 							{
-								AllOf: []*feed.ItemReadExpandPackagePredicate{
+								AllOf: []*feed.ItemReadExpandToolPredicate{
 									{
 										Version: expectedVersion,
 									},
@@ -130,34 +130,34 @@ func (tester *serviceTester) CanReturnSpecificVersion(t *testing.T) {
 
 	item := response.Items[0]
 	require.NotNil(t, item)
-	require.NotNil(t, item.Package)
-	require.Equal(t, packageName, item.Package.Name)
-	require.NotNil(t, item.Package.Versions)
-	require.Equal(t, 1, len(item.Package.Versions))
+	require.NotNil(t, item.Tool)
+	require.Equal(t, toolName, item.Tool.Name)
+	require.NotNil(t, item.Tool.Versions)
+	require.Equal(t, 1, len(item.Tool.Versions))
 
-	version := item.Package.Versions[0]
+	version := item.Tool.Versions[0]
 	require.NotNil(t, version)
 	require.Equal(t, expectedVersion, version.Version)
 }
 
 func (tester *serviceTester) CanAddVersion(t *testing.T) {
-	packageName := "test"
+	toolName := "test"
 	newVersion := "2.0.0"
 	response, err := tester.service.Update(
 		&feed.UpdateRequest{
 			Items: &feed.ItemUpdate{
 				Modify: []*feed.ItemModify{
 					{
-						Name: packageName,
-						Package: &feed.PackageModify{
-							Name: packageName,
+						Name: toolName,
+						Tool: &feed.ToolModify{
+							Name: toolName,
 							Versions: &feed.VersionUpdate{
 								Add: []*feed.VersionAdd{
 									{
 										Version: newVersion,
 										Manifest: &feed.ManifestAdd{
-											Package: &feed.ManifestPackageAdd{
-												Name:    packageName,
+											Tool: &feed.ManifestToolAdd{
+												Name:    toolName,
 												Version: newVersion,
 												Targets: []*feed.ManifestTargetAdd{
 													{
@@ -189,16 +189,16 @@ func (tester *serviceTester) CanAddVersion(t *testing.T) {
 }
 
 func (tester *serviceTester) CanUpdateExistingVersion(t *testing.T) {
-	packageName := "test"
+	toolName := "test"
 	version := "1.0.0"
 	newVersion := "2.0.0"
 	request := &feed.UpdateRequest{
 		Items: &feed.ItemUpdate{
 			Modify: []*feed.ItemModify{
 				{
-					Name: packageName,
-					Package: &feed.PackageModify{
-						Name: packageName,
+					Name: toolName,
+					Tool: &feed.ToolModify{
+						Name: toolName,
 						Versions: &feed.VersionUpdate{
 							Modify: []*feed.VersionModify{
 								{

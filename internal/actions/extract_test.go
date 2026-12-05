@@ -28,7 +28,7 @@ func TestCanExtract(t *testing.T) {
 	// file names and archive names are not rooted
 	// create the rooted versions
 	metadata := &actions.Metadata{
-		PackageVersionPath: "/some/child/path",
+		ToolVersionPath: "/some/child/path",
 	}
 
 	type test struct {
@@ -77,7 +77,7 @@ func TestCanExtract(t *testing.T) {
 
 			rootedFiles := []string{}
 			for _, f := range files {
-				filePath := path.Join(metadata.PackageVersionPath, f.Name)
+				filePath := path.Join(metadata.ToolVersionPath, f.Name)
 				require.Nil(t, fs.WriteFile(filePath, []byte(f.Content), 0644))
 				rootedFiles = append(rootedFiles, filePath)
 			}
@@ -90,7 +90,7 @@ func TestCanExtract(t *testing.T) {
 			require.NoError(t, err)
 
 			// create the test archive
-			archivePath := path.Join(metadata.PackageVersionPath, test.archiveName)
+			archivePath := path.Join(metadata.ToolVersionPath, test.archiveName)
 			err = provider.Archive(archivePath, rootedFiles...)
 			require.NoError(t, err)
 
@@ -107,7 +107,7 @@ func TestCanExtract(t *testing.T) {
 			require.Nil(t, err, errorStringOrDefault(err))
 
 			for _, f := range files {
-				filePath := path.Join(metadata.PackageVersionPath, f.Name)
+				filePath := path.Join(metadata.ToolVersionPath, f.Name)
 				ok, err := fs.Exists(filePath)
 				require.NoError(t, err)
 				require.True(t, ok, "file %s does not exist", filePath)

@@ -11,8 +11,8 @@ import (
 
 	"github.com/patrickhuber/go-cross/fs"
 	"github.com/patrickhuber/go-log"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
-	"github.com/patrickhuber/wrangle/internal/packages"
 	"gopkg.in/yaml.v3"
 )
 
@@ -57,10 +57,10 @@ func (r *itemRepository) List(options ...feed.ItemGetOption) ([]*feed.Item, erro
 			resourcePath := r.path.Join(r.GetItemPath(file.Name()), ResourceFile)
 			exists, err := r.fs.Exists(resourcePath)
 			if err != nil {
-				return nil, fmt.Errorf("check resource file for package %s: %w", file.Name(), err)
+				return nil, fmt.Errorf("check resource file for tool %s: %w", file.Name(), err)
 			}
 			if !exists {
-				r.logger.Infof("skipping feed package %s: missing %s", file.Name(), ResourceFile)
+				r.logger.Infof("skipping feed tool %s: missing %s", file.Name(), ResourceFile)
 				continue
 			}
 		}
@@ -75,7 +75,7 @@ func (r *itemRepository) List(options ...feed.ItemGetOption) ([]*feed.Item, erro
 
 func (r *itemRepository) Get(name string, options ...feed.ItemGetOption) (*feed.Item, error) {
 	item := &feed.Item{
-		Package: &packages.Package{
+		Tool: &toolsv1.Tool{
 			Name: name,
 		},
 	}
@@ -168,10 +168,10 @@ func (r *itemRepository) GetObject(name string, file string, out any) error {
 	itemPath := r.GetItemPath(name)
 	data, err := r.fs.ReadFile(r.path.Join(itemPath, file))
 	if err != nil {
-		return fmt.Errorf("reading %s for package %s: %w", file, name, err)
+		return fmt.Errorf("reading %s for tool %s: %w", file, name, err)
 	}
 
-	// validate with mapstructure package
+	// validate with mapstructure tool
 	// convert to object
 	var obj any
 	err = yaml.Unmarshal(data, &obj)
@@ -212,13 +212,13 @@ func (r *itemRepository) ReadFile(name, fileName string) ([]byte, error) {
 	itemPath := r.GetItemPath(name)
 	data, err := r.fs.ReadFile(r.path.Join(itemPath, fileName))
 	if err != nil {
-		return nil, fmt.Errorf("reading %s for package %s: %w", fileName, name, err)
+		return nil, fmt.Errorf("reading %s for tool %s: %w", fileName, name, err)
 	}
 	return data, nil
 }
 
 func (r *itemRepository) Save(item *feed.Item, options ...feed.ItemSaveOption) error {
-	err := r.fs.MkdirAll(r.GetItemPath(item.Package.Name), 0775)
+	err := r.fs.MkdirAll(r.GetItemPath(item.Tool.Name), 0775)
 	if err != nil {
 		return err
 	}
@@ -231,17 +231,17 @@ func (r *itemRepository) Save(item *feed.Item, options ...feed.ItemSaveOption) e
 		o(include)
 	}
 	if include.Platforms {
-		if err := r.SavePlatforms(item.Package.Name, item.Platforms); err != nil {
+		if err := r.SavePlatforms(item.Tool.Name, item.Platforms); err != nil {
 			return err
 		}
 	}
 	if include.State {
-		if err := r.SaveState(item.Package.Name, item.State); err != nil {
+		if err := r.SaveState(item.Tool.Name, item.State); err != nil {
 			return err
 		}
 	}
 	if include.Template {
-		if err := r.SaveTemplate(item.Package.Name, item.Template); err != nil {
+		if err := r.SaveTemplate(item.Tool.Name, item.Template); err != nil {
 			return err
 		}
 	}

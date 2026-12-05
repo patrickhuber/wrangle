@@ -3,14 +3,14 @@ package conformance
 import (
 	"github.com/patrickhuber/go-cross/arch"
 	"github.com/patrickhuber/go-cross/platform"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
-	"github.com/patrickhuber/wrangle/internal/packages"
 )
 
 func createItem(name string, versions ...string) *feed.Item {
 
 	return &feed.Item{
-		Package: &packages.Package{
+		Tool: &toolsv1.Tool{
 			Name:     name,
 			Versions: createVersions(name, versions...),
 		},
@@ -27,26 +27,26 @@ func createItem(name string, versions ...string) *feed.Item {
 	}
 }
 
-func createVersions(name string, versions ...string) []*packages.Version {
-	result := []*packages.Version{}
+func createVersions(name string, versions ...string) []*toolsv1.Version {
+	result := []*toolsv1.Version{}
 	for _, v := range versions {
 		result = append(result, createVersion(name, v))
 	}
 	return result
 }
 
-func createVersion(name string, version string) *packages.Version {
-	return &packages.Version{
+func createVersion(name string, version string) *toolsv1.Version {
+	return &toolsv1.Version{
 		Version: version,
-		Manifest: &packages.Manifest{
-			Package: &packages.ManifestPackage{
+		Manifest: &toolsv1.Manifest{
+			Tool: &toolsv1.ManifestTool{
 				Name:    name,
 				Version: version,
-				Targets: []*packages.ManifestTarget{
+				Targets: []*toolsv1.ManifestTarget{
 					{
 						Platform:     platform.Linux,
 						Architecture: arch.AMD64,
-						Steps: []*packages.ManifestStep{
+						Steps: []*toolsv1.ManifestStep{
 							{
 								Action: "download",
 								With: map[string]any{
@@ -59,7 +59,7 @@ func createVersion(name string, version string) *packages.Version {
 					{
 						Platform:     platform.Darwin,
 						Architecture: arch.AMD64,
-						Steps: []*packages.ManifestStep{
+						Steps: []*toolsv1.ManifestStep{
 							{
 								Action: "download",
 								With: map[string]any{
@@ -72,7 +72,7 @@ func createVersion(name string, version string) *packages.Version {
 					{
 						Platform:     platform.Windows,
 						Architecture: arch.AMD64,
-						Steps: []*packages.ManifestStep{
+						Steps: []*toolsv1.ManifestStep{
 							{
 								Action: "download",
 								With: map[string]any{

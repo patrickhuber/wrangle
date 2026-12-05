@@ -1,15 +1,17 @@
 package config
 
+import configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
+
 type mock struct {
-	cfg Config
+	cfg configv1.Config
 }
 
-func NewMock(cfg Config) Service {
+func NewMock(cfg configv1.Config) Service {
 	return &mock{
 		cfg: cfg,
 	}
 }
 
-func (m *mock) Get() (Config, error) {
+func (m *mock) Get() (configv1.Config, error) {
 	return m.cfg, nil
 }

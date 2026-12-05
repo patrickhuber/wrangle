@@ -30,7 +30,7 @@ func TestMove(t *testing.T) {
 		},
 	}
 	ctx := &actions.Metadata{
-		PackageVersionPath: "/folder",
+		ToolVersionPath: "/folder",
 	}
 	err = provider.Execute(action, ctx)
 	require.NoError(t, err)

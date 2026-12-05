@@ -62,12 +62,12 @@ func TestDownload(t *testing.T) {
 	require.NoError(t, err)
 
 	// verify the folder was created
-	ok, err = fs.Exists(path.Join(metadata.PackageVersionPath))
+	ok, err = fs.Exists(path.Join(metadata.ToolVersionPath))
 	require.NoError(t, err)
 	require.True(t, ok)
 
 	// verify the file was downloaded
-	ok, err = fs.Exists(path.Join(metadata.PackageVersionPath, "test-local"))
+	ok, err = fs.Exists(path.Join(metadata.ToolVersionPath, "test-local"))
 	require.NoError(t, err)
 	require.True(t, ok)
 }

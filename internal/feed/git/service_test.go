@@ -17,7 +17,7 @@ import (
 )
 
 func TestService(t *testing.T) {
-	t.Run("skips filtered package without resource before loading metadata", func(t *testing.T) {
+	t.Run("skips filtered tool without resource before loading metadata", func(t *testing.T) {
 		logger := log.Memory()
 		h := cross.NewTest(platform.Linux, arch.AMD64)
 		fs := memfs.New()
@@ -26,12 +26,12 @@ func TestService(t *testing.T) {
 
 		svc, err := gitfeed.NewService("test", fs, repository, h.Path(), logger)
 		require.NoError(t, err)
-		require.NoError(t, svc.SaveVersion("package-only", "1.0.0", nil))
+		require.NoError(t, svc.SaveVersion("tool-only", "1.0.0", nil))
 
 		response, err := svc.List(&feed.ListRequest{
 			Where: []*feed.ItemReadAnyOf{{
 				AnyOf: []*feed.ItemReadAllOf{{
-					AllOf: []*feed.ItemReadPredicate{{Name: "package-only"}},
+					AllOf: []*feed.ItemReadPredicate{{Name: "tool-only"}},
 				}},
 			}},
 			SkipItemsWithoutResource: true,
@@ -62,9 +62,9 @@ func TestService(t *testing.T) {
 		require.Equal(t, conformance.TotalItemCount, response.Changed)
 		return conformance.NewServiceTester(svc)
 	}
-	t.Run("can list all packages", func(t *testing.T) {
+	t.Run("can list all tools", func(t *testing.T) {
 		tester := setup(t)
-		tester.CanListAllPackages(t)
+		tester.CanListAllTools(t)
 	})
 	t.Run("can return latest version", func(t *testing.T) {
 		tester := setup(t)

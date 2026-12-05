@@ -1,20 +1,20 @@
 package feed
 
-import "github.com/patrickhuber/wrangle/internal/config"
+import configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 
 type manager struct {
-	cfg config.Config
+	cfg configv1.Config
 }
 
 // Manager provides feed aggregation management
 type Manager interface {
-	List() []config.Feed
+	List() []configv1.Feed
 }
 
-func NewManager(cfg config.Config) Manager {
+func NewManager(cfg configv1.Config) Manager {
 	return &manager{cfg: cfg}
 }
 
-func (m *manager) List() []config.Feed {
+func (m *manager) List() []configv1.Feed {
 	return m.cfg.Spec.Feeds
 }

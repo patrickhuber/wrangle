@@ -35,7 +35,7 @@ func Setup(t *testing.T) conformance.VersionRepositoryTester {
 
 	items := map[string]*feed.Item{}
 	for _, i := range conformance.GetItemList() {
-		items[i.Package.Name] = i
+		items[i.Tool.Name] = i
 	}
 	repo := memory.NewVersionRepository(items)
 	return conformance.NewVersionRepositoryTester(repo)

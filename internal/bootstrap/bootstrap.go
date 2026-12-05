@@ -6,16 +6,18 @@ import (
 	"github.com/patrickhuber/go-cross/filepath"
 	"github.com/patrickhuber/go-cross/fs"
 	"github.com/patrickhuber/go-log"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/global"
-	"github.com/patrickhuber/wrangle/internal/install"
+	"github.com/patrickhuber/wrangle/internal/restore"
 )
 
 type service struct {
-	install       install.Service
-	configuration Configuration   `inject:"bootstrap"`
-	logger        log.Logger      `inject:"logger"`
-	fs            fs.FS           `inject:"fs"`
+	restore       restore.Service
+	configuration *config.Repository
+	defaults      config.SystemDefaultProvider
+	logger        log.Logger        `inject:"logger"`
+	fs            fs.FS             `inject:"fs"`
 	path          filepath.Provider `inject:"filepath"`
 }
 
@@ -28,14 +30,16 @@ type Service interface {
 }
 
 func NewService(
-	install install.Service,
-	configuration Configuration,
+	restore restore.Service,
+	configuration *config.Repository,
+	defaults config.SystemDefaultProvider,
 	logger log.Logger,
 	fs fs.FS,
 	path filepath.Provider) Service {
 	return &service{
-		install:       install,
+		restore:       restore,
 		configuration: configuration,
+		defaults:      defaults,
 		logger:        logger,
 		fs:            fs,
 		path:          path,
@@ -48,12 +52,32 @@ func NewService(
 //     the file is then integrated into the current configuration
 //   - creates the user configuration file if it doesn't exist
 //     the file is then integrated into the current configuration
-//   - installs any packages in the packages directory
+//   - installs any tools in the tools directory
 func (b *service) Execute(r *Request) error {
 
 	b.logger.Debugln("bootstrap")
 
-	cfg, err := b.configuration.Get()
+	options, err := b.configuration.Options()
+	if err != nil {
+		return err
+	}
+	for _, file := range []string{options.SystemFile, options.UserFile} {
+		if err := b.fs.MkdirAll(b.path.Dir(file), 0755); err != nil {
+			return fmt.Errorf("create configuration directory for %q: %w", file, err)
+		}
+	}
+	if err := config.WriteFileIfNotExists(b.fs, options.SystemFile, func() (configv1.Config, error) {
+		return b.defaults.GetDefault(options.Root), nil
+	}); err != nil {
+		return fmt.Errorf("create system configuration: %w", err)
+	}
+	if err := config.WriteFileIfNotExists(b.fs, options.UserFile, func() (configv1.Config, error) {
+		return configv1.Empty(), nil
+	}); err != nil {
+		return fmt.Errorf("create user configuration: %w", err)
+	}
+
+	cfg, err := b.configuration.LoadBase()
 	if err != nil {
 		return err
 	}
@@ -65,22 +89,5 @@ func (b *service) Execute(r *Request) error {
 		return fmt.Errorf("BootstrapService : failed to create bin directory %s: %w", binDirectory, err)
 	}
 
-	return b.installPackages(cfg, r.Force)
-}
-
-func (b *service) installPackages(cfg config.Config, force bool) error {
-	b.logger.Debugln("install packages")
-	for _, pkg := range cfg.Spec.Packages {
-		request := &install.Request{
-			Package: pkg.Name,
-			Version: pkg.Version,
-			Force:   force,
-		}
-		b.logger.Debugf("install %s@%s", pkg.Name, pkg.Version)
-		err := b.install.Execute(request)
-		if err != nil {
-			return fmt.Errorf("failed to install package %s@%s: %w", pkg.Name, pkg.Version, err)
-		}
-	}
-	return nil
+	return b.restore.Execute(&restore.Request{Force: r.Force})
 }

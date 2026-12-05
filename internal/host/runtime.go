@@ -3,7 +3,6 @@ package host
 import (
 	"fmt"
 
-	goconfig "github.com/patrickhuber/go-config"
 	"github.com/patrickhuber/go-di"
 	"github.com/patrickhuber/go-log"
 	"github.com/patrickhuber/go-shellhook"
@@ -22,16 +21,15 @@ import (
 	"github.com/patrickhuber/wrangle/internal/restore"
 	"github.com/patrickhuber/wrangle/internal/secret"
 	"github.com/patrickhuber/wrangle/internal/shim"
-	"github.com/patrickhuber/wrangle/internal/stores"
-	"github.com/patrickhuber/wrangle/internal/stores/azure"
-	"github.com/patrickhuber/wrangle/internal/stores/environment"
-	"github.com/patrickhuber/wrangle/internal/stores/keyring"
-	"github.com/patrickhuber/wrangle/internal/stores/vault"
+	"github.com/patrickhuber/wrangle/internal/vaults"
+	"github.com/patrickhuber/wrangle/internal/vaults/azure"
+	"github.com/patrickhuber/wrangle/internal/vaults/environment"
+	"github.com/patrickhuber/wrangle/internal/vaults/hashicorp"
+	"github.com/patrickhuber/wrangle/internal/vaults/keyring"
 
 	"github.com/patrickhuber/go-cross"
 	"github.com/patrickhuber/go-cross/env"
 	"github.com/patrickhuber/wrangle/internal/actions"
-	"github.com/patrickhuber/wrangle/internal/add"
 	"github.com/patrickhuber/wrangle/internal/archive"
 	"github.com/patrickhuber/wrangle/internal/feed"
 	feedfs "github.com/patrickhuber/wrangle/internal/feed/fs"
@@ -72,9 +70,10 @@ func New() Host {
 	di.RegisterInstance(container, target.FS())
 
 	// configuration
-	container.RegisterConstructor(goconfig.DefaultGlobResolver)
 	container.RegisterConstructor(config.NewSystemDefaultProvider)
-	container.RegisterConstructor(config.NewDefaultService)
+	container.RegisterConstructor(config.NewRepository)
+	container.RegisterConstructor(config.NewService)
+	container.RegisterConstructor(config.NewToolEditor)
 
 	// actions
 	container.RegisterConstructor(archive.NewFactory)
@@ -90,15 +89,13 @@ func New() Host {
 	container.RegisterConstructor(feedfs.NewLocalServiceFactory)
 	container.RegisterConstructor(githubrelease.NewProvider)
 	container.RegisterConstructor(resource.NewFactory)
-	container.RegisterConstructor(feed.NewListPackages)
-	container.RegisterConstructor(feed.NewUpdatePackages)
+	container.RegisterConstructor(feed.NewListTools)
+	container.RegisterConstructor(feed.NewUpdateTools)
 
 	// initialize
-	container.RegisterConstructor(initialize.NewConfiguration)
 	container.RegisterConstructor(initialize.NewService)
 
 	// bootstrap
-	container.RegisterConstructor(bootstrap.NewConfiguration)
 	container.RegisterConstructor(bootstrap.NewService)
 
 	// upgrades
@@ -109,9 +106,6 @@ func New() Host {
 
 	// restore
 	container.RegisterConstructor(restore.NewService)
-
-	// add
-	container.RegisterConstructor(add.NewService)
 
 	// shim
 	container.RegisterConstructor(shim.NewService)
@@ -135,13 +129,13 @@ func New() Host {
 	container.RegisterConstructor(shellhook.NewBash, di.WithName(shellhook.Bash))
 	container.RegisterConstructor(shellhook.NewPowershell, di.WithName(shellhook.Powershell))
 
-	// stores
+	// vaults
 	container.RegisterConstructor(azure.NewFactory)
 	container.RegisterConstructor(environment.NewFactory)
 	container.RegisterConstructor(keyring.NewFactory)
-	container.RegisterConstructor(vault.NewFactory)
-	container.RegisterConstructor(stores.NewRegistry)
-	container.RegisterConstructor(stores.NewService)
+	container.RegisterConstructor(hashicorp.NewFactory)
+	container.RegisterConstructor(vaults.NewRegistry)
+	container.RegisterConstructor(vaults.NewService)
 
 	return &runtime{
 		container: container,

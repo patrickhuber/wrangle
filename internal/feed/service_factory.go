@@ -3,11 +3,11 @@ package feed
 import (
 	"fmt"
 
-	"github.com/patrickhuber/wrangle/internal/config"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 )
 
 type ServiceFactory interface {
-	Create(f config.Feed) (Service, error)
+	Create(f configv1.Feed) (Service, error)
 }
 
 type LocalServiceFactory interface {
@@ -24,7 +24,7 @@ func NewServiceFactory(providers ...Provider) ServiceFactory {
 	}
 }
 
-func (factory *serviceFactory) Create(f config.Feed) (Service, error) {
+func (factory *serviceFactory) Create(f configv1.Feed) (Service, error) {
 	for _, p := range factory.providers {
 		if p.Type() == f.Type {
 			return p.Create(f)

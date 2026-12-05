@@ -1,0 +1,6 @@
+apiVersion: wrangle/v1
+kind: Config
+spec:
+  tools:
+    - name: yq
+      version: "4.31.1"

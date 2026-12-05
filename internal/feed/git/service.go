@@ -37,7 +37,7 @@ func NewServiceFromURL(name, url string, path filepath.Provider, logger log.Logg
 		URL: url,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("error cloning packages repo '%s': %w", url, err)
+		return nil, fmt.Errorf("error cloning tools repo '%s': %w", url, err)
 	}
 	return NewService(name, fs, repository, path, logger)
 }
@@ -55,8 +55,8 @@ func (s *service) List(request *feed.ListRequest) (*feed.ListResponse, error) {
 	return s.internal.List(request)
 }
 
-func (s *service) SaveVersion(packageName string, version string, data []byte) error {
-	return s.internal.SaveVersion(packageName, version, data)
+func (s *service) SaveVersion(toolName string, version string, data []byte) error {
+	return s.internal.SaveVersion(toolName, version, data)
 }
 
 func (s *service) Update(request *feed.UpdateRequest) (*feed.UpdateResponse, error) {

@@ -16,7 +16,7 @@ func TestManagerRotate(t *testing.T) {
 	fs := target.FS()
 	path := target.Path()
 
-	dir := "/packages/tool"
+	dir := "/tools/tool"
 	file := path.Join(dir, "binary")
 
 	require.NoError(t, fs.MkdirAll(dir, 0o755))
@@ -47,7 +47,7 @@ func TestManagerCleanup(t *testing.T) {
 	fs := target.FS()
 	path := target.Path()
 
-	dir := "/packages/tool"
+	dir := "/tools/tool"
 	oldFile := path.Join(dir, "binary.old")
 	keepFile := path.Join(dir, "keep.bin")
 
@@ -77,7 +77,7 @@ func TestManagerSameFile(t *testing.T) {
 	fs := target.FS()
 	path := target.Path()
 
-	dir := "/packages/tool"
+	dir := "/tools/tool"
 	require.NoError(t, fs.MkdirAll(dir, 0o755))
 
 	fileA := path.Join(dir, "binary")

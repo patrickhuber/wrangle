@@ -62,7 +62,7 @@ func TestItemRepo(t *testing.T) {
 		items, err := repo.List(feed.ItemGetSkipMissingResource())
 		require.NoError(t, err)
 		require.Empty(t, items)
-		require.Contains(t, output.String(), "skipping feed package linuxkit")
+		require.Contains(t, output.String(), "skipping feed tool linuxkit")
 	})
 }
 

@@ -5,16 +5,16 @@ import (
 
 	"github.com/patrickhuber/go-cross/arch"
 	"github.com/patrickhuber/go-cross/platform"
+	toolsv1 "github.com/patrickhuber/wrangle/internal/api/tools/v1"
 	"github.com/patrickhuber/wrangle/internal/feed"
-	"github.com/patrickhuber/wrangle/internal/packages"
 	"github.com/stretchr/testify/require"
 )
 
 type VersionRepositoryTester interface {
 	CanGetSingleVersion(t *testing.T)
 	CanListAllVersions(t *testing.T)
-	CanAddVersion(t *testing.T, packageName, version string)
-	CanUpdateVersionNumber(t *testing.T, packageName string, version string, newVersion string)
+	CanAddVersion(t *testing.T, toolName, version string)
+	CanUpdateVersionNumber(t *testing.T, toolName string, version string, newVersion string)
 	CanAddTask(t *testing.T)
 }
 
@@ -29,85 +29,85 @@ func NewVersionRepositoryTester(repo feed.VersionRepository) VersionRepositoryTe
 }
 
 func (test *versionRepositoryTester) CanGetSingleVersion(t *testing.T) {
-	packageName := "test"
+	toolName := "test"
 	version := "1.0.0"
-	v, err := test.repo.Get(packageName, version)
+	v, err := test.repo.Get(toolName, version)
 	require.NoError(t, err)
 	require.NotNil(t, v)
 }
 
 func (test *versionRepositoryTester) CanListAllVersions(t *testing.T) {
-	packageName := "test"
+	toolName := "test"
 	expectedCount := 3
-	v, err := test.repo.List(packageName)
+	v, err := test.repo.List(toolName)
 	require.NoError(t, err)
 	require.NotNil(t, v)
 	require.Equal(t, expectedCount, len(v))
 }
 
-func (test *versionRepositoryTester) CanAddVersion(t *testing.T, packageName, version string) {
-	v := &packages.Version{
+func (test *versionRepositoryTester) CanAddVersion(t *testing.T, toolName, version string) {
+	v := &toolsv1.Version{
 		Version: version,
-		Manifest: &packages.Manifest{
-			Package: &packages.ManifestPackage{
-				Name:    packageName,
+		Manifest: &toolsv1.Manifest{
+			Tool: &toolsv1.ManifestTool{
+				Name:    toolName,
 				Version: version,
-				Targets: []*packages.ManifestTarget{
+				Targets: []*toolsv1.ManifestTarget{
 					{
 						Platform:     platform.Linux,
 						Architecture: arch.AMD64,
-						Steps:        []*packages.ManifestStep{},
+						Steps:        []*toolsv1.ManifestStep{},
 					},
 				},
 			},
 		},
 	}
-	err := test.repo.Save(packageName, v)
+	err := test.repo.Save(toolName, v)
 	require.NoError(t, err)
-	v, err = test.repo.Get(packageName, version)
+	v, err = test.repo.Get(toolName, version)
 	require.NoError(t, err)
 	require.Equal(t, version, v.Version)
 }
 
-func (test *versionRepositoryTester) CanUpdateVersionNumber(t *testing.T, packageName string, version string, newVersion string) {
+func (test *versionRepositoryTester) CanUpdateVersionNumber(t *testing.T, toolName string, version string, newVersion string) {
 
-	v, err := test.repo.Get(packageName, version)
+	v, err := test.repo.Get(toolName, version)
 	require.NoError(t, err)
 	require.NotNil(t, v)
 
 	v.Version = newVersion
-	v.Manifest.Package.Version = newVersion
+	v.Manifest.Tool.Version = newVersion
 
-	err = test.repo.Save(packageName, v)
+	err = test.repo.Save(toolName, v)
 	require.NoError(t, err)
 
-	v, err = test.repo.Get(packageName, newVersion)
+	v, err = test.repo.Get(toolName, newVersion)
 	require.NoError(t, err)
 	require.Equal(t, newVersion, v.Version)
 }
 
 func (test *versionRepositoryTester) CanAddTask(t *testing.T) {
-	packageName := "test"
+	toolName := "test"
 	version := "1.0.0"
 
-	v, err := test.repo.Get(packageName, version)
+	v, err := test.repo.Get(toolName, version)
 	require.NoError(t, err)
 
 	require.NotNil(t, v)
-	require.Equal(t, 3, len(v.Manifest.Package.Targets))
+	require.Equal(t, 3, len(v.Manifest.Tool.Targets))
 
-	task := &packages.ManifestStep{
+	task := &toolsv1.ManifestStep{
 		Action: "test",
 		With:   map[string]any{},
 	}
-	target := v.Manifest.Package.Targets[0]
-	target.Steps = append(v.Manifest.Package.Targets[0].Steps, task)
+	target := v.Manifest.Tool.Targets[0]
+	target.Steps = append(v.Manifest.Tool.Targets[0].Steps, task)
 
-	err = test.repo.Save(packageName, v)
+	err = test.repo.Save(toolName, v)
 	require.NoError(t, err)
 
-	v, err = test.repo.Get(packageName, version)
+	v, err = test.repo.Get(toolName, version)
 	require.NoError(t, err)
-	require.Equal(t, 3, len(v.Manifest.Package.Targets))
-	require.Equal(t, 2, len(v.Manifest.Package.Targets[0].Steps))
+	require.Equal(t, 3, len(v.Manifest.Tool.Targets))
+	require.Equal(t, 2, len(v.Manifest.Tool.Targets[0].Steps))
 }

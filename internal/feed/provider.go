@@ -1,8 +1,8 @@
 package feed
 
-import "github.com/patrickhuber/wrangle/internal/config"
+import configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 
 type Provider interface {
 	Type() string
-	Create(f config.Feed) (Service, error)
+	Create(f configv1.Feed) (Service, error)
 }

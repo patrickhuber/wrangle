@@ -6,6 +6,7 @@ import (
 	"github.com/patrickhuber/go-cross/filepath"
 	"github.com/patrickhuber/go-cross/fs"
 	"github.com/patrickhuber/go-log"
+	configv1 "github.com/patrickhuber/wrangle/internal/api/config/v1"
 	"github.com/patrickhuber/wrangle/internal/config"
 	"github.com/patrickhuber/wrangle/internal/global"
 )
@@ -50,15 +51,5 @@ func (i *service) Execute(r *Request) error {
 		}
 		i.logger.Infof("force == true, overwriting '%s'")
 	}
-	cfg := config.Config{
-		ApiVersion: config.ApiVersion,
-		Kind:       config.Kind,
-		Spec: config.Spec{
-			Feeds:       []config.Feed{},
-			Stores:      []config.Store{},
-			Environment: map[string]string{},
-			Packages:    []config.Package{},
-		},
-	}
-	return config.WriteFile(i.fs, localWrangleFile, cfg)
+	return config.WriteFile(i.fs, localWrangleFile, configv1.Empty())
 }

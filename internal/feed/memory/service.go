@@ -8,10 +8,10 @@ import (
 func NewService(name string, logger log.Logger, items ...*feed.Item) feed.Service {
 	itemMap := map[string]*feed.Item{}
 	for _, i := range items {
-		if i == nil || i.Package == nil || i.Package.Name == "" {
+		if i == nil || i.Tool == nil || i.Tool.Name == "" {
 			continue
 		}
-		itemMap[i.Package.Name] = i
+		itemMap[i.Tool.Name] = i
 	}
 	itemRepo := &itemRepository{
 		items: itemMap,

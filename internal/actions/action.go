@@ -2,7 +2,7 @@ package actions
 
 import "fmt"
 
-// Action defines a unit of work for a package
+// Action defines a unit of work for a tool
 type Action struct {
 	Type       string
 	Parameters map[string]any
