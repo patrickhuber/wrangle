@@ -27,7 +27,7 @@ func (p *provider) Type() string {
 
 func (p *provider) Create(f configv1.Feed) (feed.Service, error) {
 	if f.Type == p.Type() {
-		return NewServiceFromURL(f.Name, f.URI, p.path, p.logger)
+		return NewServiceFromURL(f.Name, f.URI, f.Branch, p.path, p.logger)
 	}
 	return nil, nil
 }

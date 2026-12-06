@@ -17,6 +17,7 @@ wrangle feed add --name example --uri https://example.com/feed.git --scope local
 | `--name` | No | Feed name; required unless supplied positionally. |
 | `--uri` | Yes | Feed URI. |
 | `--type` | No | Feed type; defaults to `git`. |
+| `--branch` | No | Git branch to clone; defaults to the remote's default branch. |
 | `--scope` | No | Configuration scope; defaults to `nearest`. |
 
 ## generate
@@ -85,6 +86,7 @@ wrangle feed update --name example --uri https://example.com/new-feed.git --scop
 | `--name` | No | Feed name; required unless supplied positionally. |
 | `--uri` | No | New feed URI. |
 | `--type` | No | New feed type. |
+| `--branch` | No | Git branch to clone; pass an empty value to use the remote's default branch. |
 | `--scope` | No | Configuration scope; defaults to `nearest`. |
 
 ## Scopes

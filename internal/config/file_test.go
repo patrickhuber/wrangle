@@ -84,6 +84,20 @@ func TestToolConfigurationFormats(t *testing.T) {
 	}
 }
 
+func TestFeedBranchConfigurationFormats(t *testing.T) {
+	for _, file := range []string{"/tmp/config.yml", "/tmp/config.json", "/tmp/config.toml"} {
+		t.Run(file, func(t *testing.T) {
+			filesystem := cross.NewTest(platform.Linux, arch.AMD64).FS()
+			cfg := configv1.Empty()
+			cfg.Spec.Feeds = []configv1.Feed{{Name: "preview", Type: "git", URI: "https://example.com/feed.git", Branch: "feature/preview"}}
+			require.NoError(t, config.WriteFile(filesystem, file, cfg))
+			loaded, err := config.ReadFile(filesystem, file)
+			require.NoError(t, err)
+			require.Equal(t, cfg.Spec.Feeds, loaded.Spec.Feeds)
+		})
+	}
+}
+
 func TestVaultConfigurationFormats(t *testing.T) {
 	for _, test := range []struct {
 		name string

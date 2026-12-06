@@ -7,6 +7,7 @@ import (
 	"github.com/go-git/go-billy/v5"
 	"github.com/go-git/go-billy/v5/memfs"
 	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/storage/memory"
 	"github.com/patrickhuber/go-cross/filepath"
@@ -28,16 +29,22 @@ func NewService(name string, fs billy.Filesystem, repository *git.Repository, pa
 	}, nil
 }
 
-func NewServiceFromURL(name, url string, path filepath.Provider, logger log.Logger) (feed.Service, error) {
+func NewServiceFromURL(name, url, branch string, path filepath.Provider, logger log.Logger) (feed.Service, error) {
 
 	fs := memfs.New()
 	storer := memory.NewStorage()
 	logger.Tracef("cloning '%s'", url)
-	repository, err := git.Clone(storer, fs, &git.CloneOptions{
-		URL: url,
-	})
+	options := &git.CloneOptions{URL: url}
+	if branch != "" {
+		options.ReferenceName = plumbing.NewBranchReferenceName(branch)
+		if err := options.ReferenceName.Validate(); err != nil {
+			return nil, fmt.Errorf("invalid feed branch %q: %w", branch, err)
+		}
+		options.SingleBranch = true
+	}
+	repository, err := git.Clone(storer, fs, options)
 	if err != nil {
-		return nil, fmt.Errorf("error cloning tools repo '%s': %w", url, err)
+		return nil, fmt.Errorf("error cloning tools repo %q (branch %q): %w", url, branch, err)
 	}
 	return NewService(name, fs, repository, path, logger)
 }
