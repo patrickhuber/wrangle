@@ -42,9 +42,10 @@ type Spec struct {
 }
 
 type Feed struct {
-	Name string `json:"name" yaml:"name" toml:"name" mapstructure:"name"`
-	Type string `json:"type" yaml:"type" toml:"type" mapstructure:"type"`
-	URI  string `json:"uri" yaml:"uri" toml:"uri" mapstructure:"uri"`
+	Name   string `json:"name" yaml:"name" toml:"name" mapstructure:"name"`
+	Type   string `json:"type" yaml:"type" toml:"type" mapstructure:"type"`
+	URI    string `json:"uri" yaml:"uri" toml:"uri" mapstructure:"uri"`
+	Branch string `json:"branch,omitempty" yaml:"branch,omitempty" toml:"branch,omitempty" mapstructure:"branch"`
 }
 
 /*

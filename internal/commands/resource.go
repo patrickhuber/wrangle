@@ -63,7 +63,7 @@ func resourceCommands(kind string) []*cli.Command {
 			case "tool":
 				flags = append(flags, &cli.StringFlag{Name: "version", Aliases: []string{"v"}})
 			case "feed":
-				flags = append(flags, &cli.StringFlag{Name: "type"}, &cli.StringFlag{Name: "uri"})
+				flags = append(flags, &cli.StringFlag{Name: "type"}, &cli.StringFlag{Name: "uri"}, &cli.StringFlag{Name: "branch", Usage: "Git branch (empty uses the remote default)"})
 			case "vault":
 				flags = append(flags, &cli.StringFlag{Name: "type"}, &cli.StringSliceFlag{Name: "property"}, &cli.StringSliceFlag{Name: "dependency"})
 			case "variable":
@@ -203,6 +203,9 @@ func changeResource(cfg *configv1.Config, kind, operation, name string, ctx *cli
 			}
 			if ctx.IsSet("uri") {
 				v.URI = ctx.String("uri")
+			}
+			if ctx.IsSet("branch") {
+				v.Branch = ctx.String("branch")
 			}
 			if v.Type == "" || v.URI == "" {
 				return fmt.Errorf("feed type and uri are required")

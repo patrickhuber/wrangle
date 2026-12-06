@@ -5,6 +5,12 @@ A feed is a Git repository containing tool manifests. Wrangle's default feed is
 Use the [feed commands](commands/feed.md) to manage configured feeds or
 generate manifests in a local checkout.
 
+Git feeds use the remote's default branch unless a branch is specified, for
+example `wrangle feed add --name preview --uri https://example.com/feed.git
+--branch preview --scope local`. Update the branch with `wrangle feed update
+--name preview --branch other --scope local`, or use `--branch ""` to return
+to the default branch.
+
 ## Structure
 
 The checkout has a top-level `feed` directory and a directory for each tool:

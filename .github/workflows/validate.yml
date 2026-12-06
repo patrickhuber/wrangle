@@ -54,15 +54,10 @@ jobs:
       run: |
         go test ./...
 
-    # Until the migrated feed is on its default branch, validate PRs against it.
+    # Until the migrated feed is on its default branch, validate against it.
     - name: Configure alternate feed
-      if: ${{ github.event_name != 'push' }}
       shell: pwsh
       run: |
-        $feed = Join-Path $env:RUNNER_TEMP 'wrangle-test-feed'
-        git clone --single-branch --branch manifest-format-simplify https://github.com/patrickhuber/wrangle-packages.git $feed
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        $uri = ([System.Uri]::new($feed)).AbsoluteUri
         $system = Join-Path $env:RUNNER_TEMP 'wrangle-test-system.yml'
         @"
         apiVersion: wrangle/v1
@@ -71,7 +66,8 @@ jobs:
           feeds:
             - name: default
               type: git
-              uri: '$uri'
+              uri: https://github.com/patrickhuber/wrangle-packages.git
+              branch: manifest-format-simplify
           tools:
             - name: wrangle
               version: latest
@@ -80,22 +76,12 @@ jobs:
         "CI_ROOT=$(Join-Path $env:RUNNER_TEMP 'wrangle-test-root')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         "CI_USER=$(Join-Path $env:RUNNER_TEMP 'wrangle-test-user.yml')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-    - name: Bootstrap Test ${{ matrix.os }}      
-      if: ${{ github.event_name == 'push' && matrix.os != 'windows-latest' }}
-      run: |
-        sudo ./dist/wrangle bootstrap
-
-    - name: Bootstrap Test ${{ matrix.os }}
-      if: ${{ github.event_name == 'push' && matrix.os == 'windows-latest' }}
-      run: |
-        ./dist/wrangle.exe bootstrap
-
     - name: Bootstrap Test with alternate feed ${{ matrix.os }}
-      if: ${{ github.event_name != 'push' && matrix.os != 'windows-latest' }}
+      if: ${{ matrix.os != 'windows-latest' }}
       run: |
         sudo ./dist/wrangle --root "$CI_ROOT" --system "$CI_SYSTEM_CONFIG" --user "$CI_USER" bootstrap
 
     - name: Bootstrap Test with alternate feed ${{ matrix.os }}
-      if: ${{ github.event_name != 'push' && matrix.os == 'windows-latest' }}
+      if: ${{ matrix.os == 'windows-latest' }}
       run: |
         ./dist/wrangle.exe --root "$env:CI_ROOT" --system "$env:CI_SYSTEM_CONFIG" --user "$env:CI_USER" bootstrap
