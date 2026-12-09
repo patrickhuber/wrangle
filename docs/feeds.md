@@ -1,7 +1,7 @@
 # Feeds
 
 A feed is a Git repository containing tool manifests. Wrangle's default feed is
-[patrickhuber/wrangle-packages](https://github.com/patrickhuber/wrangle-packages).
+[patrickhuber/wrangle-feed](https://github.com/patrickhuber/wrangle-feed).
 Use the [feed commands](commands/feed.md) to manage configured feeds or
 generate manifests in a local checkout.
 

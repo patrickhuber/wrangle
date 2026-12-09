@@ -4,7 +4,7 @@ spec:
   feeds:
     - name: default
       type: git
-      uri: https://github.com/patrickhuber/wrangle-packages
+      uri: https://github.com/patrickhuber/wrangle-feed
   vaults:
     - name: env
       type: env

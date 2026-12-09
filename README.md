@@ -95,7 +95,7 @@ vaults, variables, and shell environment settings. See the
 ## Feeds
 
 The default feed is
-[patrickhuber/wrangle-packages](https://github.com/patrickhuber/wrangle-packages).
+[patrickhuber/wrangle-feed](https://github.com/patrickhuber/wrangle-feed).
 A feed is a Git repository with a top-level `feed` directory, a directory for
 each tool, and a directory under that for each version, for example
 `feed/wrangle/0.9.0`.

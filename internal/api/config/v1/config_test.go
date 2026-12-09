@@ -34,7 +34,7 @@ func TestConfigurationFakes(t *testing.T) {
 		require.Equal(t, []configv1.Feed{{
 			Name: "default",
 			Type: "git",
-			URI:  "https://github.com/patrickhuber/wrangle-packages",
+			URI:  "https://github.com/patrickhuber/wrangle-feed",
 		}}, cfg.Spec.Feeds)
 		require.Len(t, cfg.Spec.Vaults, 2)
 		require.Equal(t, "env", cfg.Spec.Vaults[0].Type)
