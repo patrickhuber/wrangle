@@ -21,8 +21,9 @@ jobs:
       matrix:
         os: 
         - ubuntu-latest
+        - ubuntu-26.04-arm
         - windows-latest
-        - macos-latest
+        - macos-26-intel
     
     runs-on: ${{ matrix.os }}
 
