@@ -21,8 +21,9 @@ jobs:
       matrix:
         os: 
         - ubuntu-latest
+        - ubuntu-26.04-arm
         - windows-latest
-        - macos-latest
+        - macos-26-intel
     
     runs-on: ${{ matrix.os }}
 
@@ -54,8 +55,7 @@ jobs:
       run: |
         go test ./...
 
-    # Until the migrated feed is on its default branch, validate against it.
-    - name: Configure alternate feed
+    - name: Configure test feed
       shell: pwsh
       run: |
         $system = Join-Path $env:RUNNER_TEMP 'wrangle-test-system.yml'
@@ -66,8 +66,7 @@ jobs:
           feeds:
             - name: default
               type: git
-              uri: https://github.com/patrickhuber/wrangle-packages.git
-              branch: manifest-format-simplify
+              uri: https://github.com/patrickhuber/wrangle-feed.git
           tools:
             - name: wrangle
               version: latest
@@ -76,12 +75,12 @@ jobs:
         "CI_ROOT=$(Join-Path $env:RUNNER_TEMP 'wrangle-test-root')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
         "CI_USER=$(Join-Path $env:RUNNER_TEMP 'wrangle-test-user.yml')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-    - name: Bootstrap Test with alternate feed ${{ matrix.os }}
+    - name: Bootstrap Test with test feed ${{ matrix.os }}
       if: ${{ matrix.os != 'windows-latest' }}
       run: |
         sudo ./dist/wrangle --root "$CI_ROOT" --system "$CI_SYSTEM_CONFIG" --user "$CI_USER" bootstrap
 
-    - name: Bootstrap Test with alternate feed ${{ matrix.os }}
+    - name: Bootstrap Test with test feed ${{ matrix.os }}
       if: ${{ matrix.os == 'windows-latest' }}
       run: |
         ./dist/wrangle.exe --root "$env:CI_ROOT" --system "$env:CI_SYSTEM_CONFIG" --user "$env:CI_USER" bootstrap

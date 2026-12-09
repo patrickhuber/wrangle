@@ -17,7 +17,7 @@ type systemDefaultProvider struct {
 }
 
 func NewSystemDefaultProvider(path filepath.Provider) SystemDefaultProvider {
-	return &systemDefaultProvider{path: path, feedType: "git", feedURI: "https://github.com/patrickhuber/wrangle-packages"}
+	return &systemDefaultProvider{path: path, feedType: "git", feedURI: "https://github.com/patrickhuber/wrangle-feed"}
 }
 
 func NewTestSystemDefaultProvider(path filepath.Provider) SystemDefaultProvider {
