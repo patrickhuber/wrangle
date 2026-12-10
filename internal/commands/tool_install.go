@@ -18,7 +18,7 @@ var ToolInstall = &cli.Command{
 	Description: "Installs the specified tool",
 	Usage:       "install the specified tool",
 	Flags: []cli.Flag{
-		&cli.StringFlag{Name: "name", Usage: "tool name", Required: true},
+		&cli.StringFlag{Name: "name", Usage: "tool name (required)"},
 		&cli.StringFlag{
 			Name:    "version",
 			Aliases: []string{"v"},
@@ -75,6 +75,7 @@ func ToolInstallAction(ctx *cli.Context) error {
 
 	tool, err := optionOnlyName(ctx)
 	if err != nil {
+		cli.HelpPrinter(ctx.App.Writer, cli.CommandHelpTemplate, ctx.Command)
 		return err
 	}
 

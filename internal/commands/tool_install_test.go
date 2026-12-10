@@ -1,6 +1,7 @@
 package commands_test
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"testing"
@@ -51,6 +52,32 @@ func TestToolAddAndInstallRequireNameFlag(t *testing.T) {
 			require.ErrorContains(t, run(action, "--name", "test", "extra"), "does not accept positional arguments")
 			require.ErrorContains(t, run(action, "--name", " "), "tool name is required")
 			require.NoError(t, run(action, "--name", "test"))
+		})
+	}
+}
+
+func TestToolInstallInvalidNameShowsHelp(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		err  string
+	}{
+		{name: "missing", err: "tool name is required"},
+		{name: "positional", args: []string{"wrangle"}, err: "does not accept positional arguments"},
+		{name: "blank", args: []string{"--name", " "}, err: "tool name is required"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var output bytes.Buffer
+			app := cli.NewApp()
+			app.Writer = &output
+			app.ErrWriter = io.Discard
+			app.ExitErrHandler = func(*cli.Context, error) {}
+			app.Commands = []*cli.Command{commands.Tool}
+
+			err := app.Run(append([]string{"wrangle", "tool", "install"}, tc.args...))
+			require.ErrorContains(t, err, tc.err)
+			require.Contains(t, output.String(), "USAGE:")
+			require.Contains(t, output.String(), "--name")
 		})
 	}
 }
