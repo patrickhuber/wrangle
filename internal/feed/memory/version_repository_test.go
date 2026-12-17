@@ -9,6 +9,9 @@ import (
 )
 
 func TestVersionRepository(t *testing.T) {
+	t.Run("checks whether a version exists", func(t *testing.T) {
+		Setup(t).CanCheckVersionExists(t)
+	})
 	t.Run("can get single version", func(t *testing.T) {
 		tester := Setup(t)
 		tester.CanGetSingleVersion(t)

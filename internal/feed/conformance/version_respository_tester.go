@@ -12,6 +12,7 @@ import (
 
 type VersionRepositoryTester interface {
 	CanGetSingleVersion(t *testing.T)
+	CanCheckVersionExists(t *testing.T)
 	CanListAllVersions(t *testing.T)
 	CanAddVersion(t *testing.T, toolName, version string)
 	CanUpdateVersionNumber(t *testing.T, toolName string, version string, newVersion string)
@@ -34,6 +35,18 @@ func (test *versionRepositoryTester) CanGetSingleVersion(t *testing.T) {
 	v, err := test.repo.Get(toolName, version)
 	require.NoError(t, err)
 	require.NotNil(t, v)
+}
+
+func (test *versionRepositoryTester) CanCheckVersionExists(t *testing.T) {
+	exists, err := test.repo.Exists("test", "1.0.0")
+	require.NoError(t, err)
+	require.True(t, exists)
+	exists, err = test.repo.Exists("test", "9.9.9")
+	require.NoError(t, err)
+	require.False(t, exists)
+	exists, err = test.repo.Exists("missing", "1.0.0")
+	require.NoError(t, err)
+	require.False(t, exists)
 }
 
 func (test *versionRepositoryTester) CanListAllVersions(t *testing.T) {

@@ -104,7 +104,7 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 		return 0, fmt.Errorf("interpolate resource source for %s: %w", item.Tool.Name, err)
 	}
 
-	resource, err := u.resourceFactory.Create(resource.Config{
+	releaseSource, err := u.resourceFactory.Create(resource.Config{
 		Name:   item.Resource.Name,
 		Type:   item.Resource.Type,
 		Source: source,
@@ -113,41 +113,83 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 		return 0, fmt.Errorf("create resource for %s: %w", item.Tool.Name, err)
 	}
 
-	versions, err := resource.Versions(currentVersion)
+	versions, err := releaseSource.Versions()
 	if err != nil {
 		return 0, fmt.Errorf("error checking versions for %s: %w", item.Tool.Name, err)
 	}
 	if len(versions) == 0 {
-		u.logger.Infof("skipping feed tool %s: no matching releases", item.Tool.Name)
+		u.logger.Warnf("skipping feed tool %s: no matching releases; state was not changed", item.Tool.Name)
 		return 0, nil
 	}
 
-	// collect versions newer than current, using semver to find the true latest
-	newVersions := []string{}
+	var currentSemver *semver.Version
+	if currentVersion != "" {
+		currentSemver, err = semver.NewVersion(currentVersion)
+		if err != nil {
+			return 0, fmt.Errorf("invalid state version for %s: %w", item.Tool.Name, err)
+		}
+	}
+
 	var latestSemver *semver.Version
-	latestVersion := currentVersion
+	latestVersion := ""
+	currentPrerelease := currentSemver != nil && currentSemver.Prerelease() != ""
 	for _, version := range versions {
-		if version == currentVersion {
+		sv, err := semver.NewVersion(version.ID)
+		if err != nil {
 			continue
 		}
-		newVersions = append(newVersions, version)
-		sv, err := semver.NewVersion(version)
-		if err == nil && (latestSemver == nil || sv.GreaterThan(latestSemver)) {
+		prerelease := version.Prerelease || sv.Prerelease() != ""
+		if currentSemver != nil && sv.String() == currentSemver.String() && prerelease {
+			currentPrerelease = true
+		}
+		if !prerelease && (latestSemver == nil || sv.GreaterThan(latestSemver)) {
 			latestSemver = sv
-			latestVersion = version
+			latestVersion = version.ID
 		}
 	}
 
-	if len(newVersions) == 0 {
+	if latestSemver == nil {
+		u.logger.Warnf("skipping feed tool %s: no stable matching release; state was not changed", item.Tool.Name)
 		return 0, nil
 	}
-	if !hasState {
-		newVersions = []string{latestVersion}
+	if currentSemver != nil && !currentPrerelease && currentSemver.GreaterThan(latestSemver) {
+		latestVersion = currentVersion
+		latestSemver = currentSemver
 	}
 
-	// render and save each new version
+	// A prerelease state is not a suitable lower bound when migrating to stable state.
+	lowerBound := currentSemver
+	if currentPrerelease {
+		lowerBound = latestSemver
+	}
+	includePrereleases := item.Resource.IncludePrereleases == nil || *item.Resource.IncludePrereleases
+	newVersions := []string{}
+	for _, version := range versions {
+		sv, err := semver.NewVersion(version.ID)
+		if err != nil || (!includePrereleases && (version.Prerelease || sv.Prerelease() != "")) {
+			continue
+		}
+		if !hasState && version.ID != latestVersion {
+			continue
+		}
+		if hasState && version.ID != latestVersion && (lowerBound == nil || !sv.GreaterThan(lowerBound)) {
+			continue
+		}
+		exists, err := feedSvc.VersionExists(item.Tool.Name, version.ID)
+		if err != nil {
+			return 0, fmt.Errorf("check version %s@%s: %w", item.Tool.Name, version.ID, err)
+		}
+		if !exists {
+			newVersions = append(newVersions, version.ID)
+		}
+	}
+
 	platformData := toPlatformData(item.Platforms)
+	saved := make(map[string]bool)
 	for _, version := range newVersions {
+		if saved[version] {
+			continue
+		}
 		rendered, err := renderTemplate(item.Template, version, platformData)
 		if err != nil {
 			return 0, fmt.Errorf("error rendering template for %s@%s: %w", item.Tool.Name, version, err)
@@ -155,6 +197,7 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 		if err := feedSvc.SaveVersion(item.Tool.Name, version, rendered); err != nil {
 			return 0, fmt.Errorf("error saving version %s@%s: %w", item.Tool.Name, version, err)
 		}
+		saved[version] = true
 	}
 
 	// update state with latest version
@@ -176,7 +219,7 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 		}
 	}
 
-	return len(newVersions), nil
+	return len(saved), nil
 }
 
 func (u *updateTools) interpolateSource(source map[string]string) (map[string]string, error) {
