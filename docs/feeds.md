@@ -28,9 +28,23 @@ feed/
 
 `resource.yml` describes where to find releases; `platforms.yml` provides
 platform data for `template.yml`. Generation renders the template into a
-version directory's `tool.yml` and records the latest version in `state.yml`.
-When state is missing, generation starts with the latest matching version.
+version directory's `tool.yml` and records the latest stable version in
+`state.yml`. When state is missing, generation starts with the latest matching
+stable version. Subsequent runs generate missing eligible releases newer than
+the current stable version, including prereleases by default. Existing
+manifests are not overwritten. Generation does not backfill older versions.
 Tools without `resource.yml` are skipped during generation.
+
+To exclude prereleases from generation for a tool, set
+`resource.pre_release: false` in its `resource.yml`. Omitting the setting
+preserves the default of including them. This setting does not remove existing
+manifests. When a matching stable release is available, the state version is
+stable regardless of the setting: both a SemVer prerelease suffix and the
+GitHub prerelease flag identify a prerelease.
+Build metadata such as `1.2.3+build.1` does not. When a matching stable release
+is unavailable, generation warns and leaves state and manifests unchanged.
+An existing prerelease state is replaced with the latest matching stable
+release when one is available.
 
 Generate manifests from a checkout with `wrangle feed generate --directory
 <checkout>`. Use `--tool` to limit generation to one tool; see the
@@ -44,6 +58,7 @@ For example, `feed/jq/resource.yml` can select releases from GitHub:
 resource:
   name: github-release
   type: github-release
+  pre_release: false
   source:
     owner: jqlang
     repository: jq

@@ -23,6 +23,7 @@ type ReadService interface {
 type WriteService interface {
 	Update(request *UpdateRequest) (*UpdateResponse, error)
 	SaveVersion(toolName string, version string, data []byte) error
+	VersionExists(toolName string, version string) (bool, error)
 }
 
 type GeneratorService interface {
@@ -460,6 +461,10 @@ func (s *service) RemoveVersions(name string, removals []string) (bool, error) {
 func (s *service) SaveVersion(toolName string, version string, data []byte) error {
 	s.logger.Tracef("feedService.SaveVersion %s@%s", toolName, version)
 	return s.versionRepository.SaveRaw(toolName, version, data)
+}
+
+func (s *service) VersionExists(toolName string, version string) (bool, error) {
+	return s.versionRepository.Exists(toolName, version)
 }
 
 func (s *service) Generate(request *GenerateRequest) (*GenerateResponse, error) {

@@ -87,6 +87,10 @@ func (r *versionRepository) Get(name string, version string) (*toolsv1.Version, 
 	return v, nil
 }
 
+func (r *versionRepository) Exists(name string, version string) (bool, error) {
+	return r.fs.Exists(r.GetVersionFilePath(name, version))
+}
+
 func decodeHook(fromType reflect.Type, toType reflect.Type, from any) (any, error) {
 	switch toType {
 	case reflect.TypeOf((*platform.Platform)(nil)).Elem():

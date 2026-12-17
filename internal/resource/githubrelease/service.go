@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
-	"strings"
 
 	"github.com/Masterminds/semver/v3"
 	"github.com/google/go-github/v62/github"
@@ -54,9 +53,12 @@ func (s *service) Check(request *CheckRequest) (*CheckResponse, error) {
 		}, nil
 	}
 
-	requestVersion, err := s.getVersion(request.Version.ID)
-	if err != nil {
-		return nil, err
+	var requestVersion *semver.Version
+	if request.Version.ID != "" {
+		requestVersion, err = semver.NewVersion(request.Version.ID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// use VersionRegex if TagFilter is not set
@@ -83,7 +85,7 @@ func (s *service) Check(request *CheckRequest) (*CheckResponse, error) {
 	// iterate over the releases, convert to versions
 	// once converted, check if it is greater than the request version
 	for _, release := range githubReleases {
-		if release.TagName == nil {
+		if release.TagName == nil || release.GetDraft() {
 			continue
 		}
 
@@ -109,35 +111,15 @@ func (s *service) Check(request *CheckRequest) (*CheckResponse, error) {
 		}
 
 		// current version >= new version
-		if v.LessThan(requestVersion) {
+		if requestVersion != nil && v.LessThan(requestVersion) {
 			continue
 		}
 
-		version := &Version{ID: versionID}
+		version := &Version{ID: versionID, Prerelease: release.GetPrerelease() || v.Prerelease() != ""}
 		versions = append(versions, version)
 	}
 
 	return &CheckResponse{
 		Versions: versions,
 	}, nil
-}
-
-func (s *service) getVersion(version string) (*semver.Version, error) {
-
-	var semverVersion *semver.Version
-	var err error
-
-	// if current version is empty, initialize to zero
-	if len(strings.TrimSpace(version)) == 0 {
-		semverVersion, err = semver.NewVersion("0.0.0")
-		return semverVersion, err
-	}
-
-	// otherwise parse the current version
-	semverVersion, err = semver.NewVersion(version)
-	if err != nil {
-		return nil, err
-	}
-
-	return semverVersion, nil
 }

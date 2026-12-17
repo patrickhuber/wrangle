@@ -88,7 +88,7 @@ func TestService(t *testing.T) {
 			},
 		})
 		require.NoError(t, err)
-		require.Equal(t, []*githubrelease.Version{{ID: "1.2.3-rc1"}}, response.Versions)
+		require.Equal(t, []*githubrelease.Version{{ID: "1.2.3-rc1", Prerelease: true}}, response.Versions)
 	})
 	t.Run("extracts a prefixed prerelease when the regex includes its suffix", func(t *testing.T) {
 		service := setup([]string{"jq-1.8.1-rc1"})
@@ -98,7 +98,7 @@ func TestService(t *testing.T) {
 			},
 		})
 		require.NoError(t, err)
-		require.Equal(t, []*githubrelease.Version{{ID: "1.8.1-rc1"}}, response.Versions)
+		require.Equal(t, []*githubrelease.Version{{ID: "1.8.1-rc1", Prerelease: true}}, response.Versions)
 	})
 }
 
@@ -108,6 +108,7 @@ func TestServiceSkipsMissingRepository(t *testing.T) {
 			Response: &http.Response{StatusCode: http.StatusNotFound},
 		},
 	}
+
 	var output bytes.Buffer
 	service := githubrelease.NewService(client, log.MemoryWith(&output, log.WithLevel(log.TraceLevel)))
 
@@ -120,4 +121,23 @@ func TestServiceSkipsMissingRepository(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, response.Versions)
 	require.Contains(t, output.String(), "repository not found (404)")
+}
+
+func TestServiceClassifiesReleases(t *testing.T) {
+	client := &githubrelease.FakeGitHub{Releases: []*github.RepositoryRelease{
+		{TagName: github.String("v1.0.0"), Prerelease: github.Bool(true)},
+		{TagName: github.String("v2.0.0-rc.1"), Prerelease: github.Bool(false)},
+		{TagName: github.String("v1.1.0+build.1")},
+		{TagName: github.String("v0.0.0-alpha")},
+		{TagName: github.String("v3.0.0"), Draft: github.Bool(true)},
+	}}
+	service := githubrelease.NewService(client, log.Memory())
+	response, err := service.Check(&githubrelease.CheckRequest{})
+	require.NoError(t, err)
+	require.Equal(t, []*githubrelease.Version{
+		{ID: "1.0.0", Prerelease: true},
+		{ID: "2.0.0-rc.1", Prerelease: true},
+		{ID: "1.1.0+build.1"},
+		{ID: "0.0.0-alpha", Prerelease: true},
+	}, response.Versions)
 }

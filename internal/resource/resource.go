@@ -6,7 +6,12 @@ import "fmt"
 type Resource interface {
 	Type() string
 	Name() string
-	Versions(currentVersion string) ([]string, error)
+	Versions() ([]Version, error)
+}
+
+type Version struct {
+	ID         string
+	Prerelease bool
 }
 
 type Config struct {

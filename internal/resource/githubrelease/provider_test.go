@@ -88,7 +88,7 @@ func TestProviderAcceptsLegacyVersionRegex(t *testing.T) {
 		}
 	}, log.Memory())
 
-	resource, err := provider.Create(resource.Config{
+	releaseSource, err := provider.Create(resource.Config{
 		Name: "test",
 		Type: "github-release",
 		Source: map[string]string{
@@ -99,7 +99,7 @@ func TestProviderAcceptsLegacyVersionRegex(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	versions, err := resource.Versions("")
+	versions, err := releaseSource.Versions()
 	require.NoError(t, err)
-	require.Equal(t, []string{"2.0.0"}, versions)
+	require.Equal(t, []resource.Version{{ID: "2.0.0"}}, versions)
 }

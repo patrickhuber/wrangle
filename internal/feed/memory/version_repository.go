@@ -43,6 +43,11 @@ func (r *versionRepository) Lookup(toolName string, version string) (bool, *tool
 	return false, nil, nil
 }
 
+func (r *versionRepository) Exists(toolName string, version string) (bool, error) {
+	found, _, err := r.Lookup(toolName, version)
+	return found, err
+}
+
 func (r *versionRepository) List(name string) ([]*toolsv1.Version, error) {
 	versions := []*toolsv1.Version{}
 	item, ok := r.items[name]
