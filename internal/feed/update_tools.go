@@ -162,7 +162,7 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 	if currentPrerelease {
 		lowerBound = latestSemver
 	}
-	includePrereleases := item.Resource.IncludePrereleases == nil || *item.Resource.IncludePrereleases
+	includePrereleases := item.Resource.PreRelease == nil || *item.Resource.PreRelease
 	newVersions := []string{}
 	for _, version := range versions {
 		sv, err := semver.NewVersion(version.ID)

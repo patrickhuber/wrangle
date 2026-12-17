@@ -292,7 +292,7 @@ func TestUpdateToolsPrereleases(t *testing.T) {
 		{
 			name:    "exclusion respects both prerelease signals and preserves existing manifests",
 			state:   "1.0.0",
-			setting: "  include_prereleases: false\n",
+			setting: "  pre_release: false\n",
 			releases: []*github.RepositoryRelease{
 				{TagName: github.String("v1.1.0+build.1")},
 				{TagName: github.String("v2.0.0-rc.1")},
@@ -306,7 +306,7 @@ func TestUpdateToolsPrereleases(t *testing.T) {
 		{
 			name:    "migrates prerelease state to an older stable release",
 			state:   "2.0.0-rc.1",
-			setting: "  include_prereleases: false\n",
+			setting: "  pre_release: false\n",
 			releases: []*github.RepositoryRelease{
 				{TagName: github.String("v1.9.0")},
 				{TagName: github.String("v2.0.0-rc.1")},
@@ -402,7 +402,7 @@ func TestUpdateToolsPrereleases(t *testing.T) {
 		require.Equal(t, "preserve existing manifest", string(manifest))
 
 		resourcePath := path.Join(dir, "resource.yml")
-		require.NoError(t, fs.WriteFile(resourcePath, []byte("resource:\n  name: github-release\n  type: github-release\n  include_prereleases: false\n  source:\n    owner: test\n    repository: test\n"), 0644))
+		require.NoError(t, fs.WriteFile(resourcePath, []byte("resource:\n  name: github-release\n  type: github-release\n  pre_release: false\n  source:\n    owner: test\n    repository: test\n"), 0644))
 		client.Releases = append(client.Releases,
 			&github.RepositoryRelease{TagName: github.String("v1.99.0-rc.1")},
 			&github.RepositoryRelease{TagName: github.String("v2.1.0-rc.1")},
@@ -411,7 +411,7 @@ func TestUpdateToolsPrereleases(t *testing.T) {
 		require.NoError(t, err)
 		require.Zero(t, response.Updated)
 
-		require.NoError(t, fs.WriteFile(resourcePath, []byte("resource:\n  name: github-release\n  type: github-release\n  include_prereleases: true\n  source:\n    owner: test\n    repository: test\n"), 0644))
+		require.NoError(t, fs.WriteFile(resourcePath, []byte("resource:\n  name: github-release\n  type: github-release\n  pre_release: true\n  source:\n    owner: test\n    repository: test\n"), 0644))
 		response, err = updater.Execute(request)
 		require.NoError(t, err)
 		require.Equal(t, 1, response.Updated)

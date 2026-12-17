@@ -36,7 +36,7 @@ manifests are not overwritten. Generation does not backfill older versions.
 Tools without `resource.yml` are skipped during generation.
 
 To exclude prereleases from generation for a tool, set
-`resource.include_prereleases: false` in its `resource.yml`. Omitting the setting
+`resource.pre_release: false` in its `resource.yml`. Omitting the setting
 preserves the default of including them. This setting does not remove existing
 manifests. When a matching stable release is available, the state version is
 stable regardless of the setting: both a SemVer prerelease suffix and the
@@ -58,7 +58,7 @@ For example, `feed/jq/resource.yml` can select releases from GitHub:
 resource:
   name: github-release
   type: github-release
-  include_prereleases: false
+  pre_release: false
   source:
     owner: jqlang
     repository: jq
