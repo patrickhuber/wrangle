@@ -3,7 +3,6 @@ package feed_test
 import (
 	"testing"
 
-	"github.com/google/go-github/v62/github"
 	"github.com/patrickhuber/go-cross"
 	"github.com/patrickhuber/go-cross/arch"
 	"github.com/patrickhuber/go-cross/env"
@@ -53,8 +52,15 @@ func TestUpdateTools(t *testing.T) {
         out: jq
 `), 0644))
 		oldTag, newTag := "jq-1.6", "jq-1.8.1"
-		client := &githubrelease.FakeGitHub{Releases: []*github.RepositoryRelease{
-			{TagName: &oldTag}, {TagName: &newTag},
+		assetURL := "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux64"
+		digest := "sha256:0123456789abcdef"
+		client := &githubrelease.FakeGitHub{Releases: []*githubrelease.Release{
+			{TagName: oldTag},
+			{TagName: newTag, Assets: []githubrelease.Asset{{
+				Name:   "jq-linux64",
+				URL:    assetURL,
+				Digest: digest,
+			}}},
 		}}
 		provider := githubrelease.NewProviderWithClientFactory(func(string) githubrelease.GitHub {
 			return client
@@ -71,6 +77,7 @@ func TestUpdateTools(t *testing.T) {
 		manifest, err := fs.ReadFile(path.Join(dir, "1.8.1", "tool.yml"))
 		require.NoError(t, err)
 		require.Contains(t, string(manifest), "releases/download/jq-1.8.1/jq-linux64")
+		require.Contains(t, string(manifest), "sha256:0123456789abcdef")
 		state, err := fs.ReadFile(path.Join(dir, "state.yml"))
 		require.NoError(t, err)
 		require.Contains(t, string(state), "1.8.1")
@@ -124,9 +131,9 @@ func TestUpdateTools(t *testing.T) {
 		// Set up fake GitHub releases (v1.0.0 already exists, v1.1.0 is new)
 		v100 := "v1.0.0"
 		v110 := "v1.1.0"
-		fakeReleases := []*github.RepositoryRelease{
-			{TagName: &v110},
-			{TagName: &v100},
+		fakeReleases := []*githubrelease.Release{
+			{TagName: v110},
+			{TagName: v100},
 		}
 		fakeGH := &githubrelease.FakeGitHub{Releases: fakeReleases}
 

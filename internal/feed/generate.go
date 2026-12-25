@@ -16,6 +16,7 @@ type GenerateItem struct {
 	Tool      *GenerateTool
 	Platforms []*GeneratePlatform
 	Template  string
+	Hashes    map[string]string
 }
 
 type GenerateTool struct {
@@ -60,6 +61,7 @@ func Generate(request *GenerateRequest) (*GenerateResponse, error) {
 			data := map[string]any{
 				"version":   v,
 				"platforms": i.Platforms,
+				"hashes":    i.Hashes,
 			}
 			err := tmpl.Execute(writer, data)
 			if err != nil {

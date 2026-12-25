@@ -95,4 +95,8 @@ tool:
 ```
 
 The template's release URL must match the upstream project's tag and asset
-naming conventions.
+naming conventions. Templates may also use `.hashes` for caller-provided
+hashes. GitHub release generation automatically adds a matching release
+asset's API digest to a download step when one is available. Download actions
+verify the file's SHA-256 against the manifest's `hash` value before
+continuing; values may be written as a hex digest or as `sha256:<digest>`.

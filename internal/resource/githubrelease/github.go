@@ -2,13 +2,25 @@ package githubrelease
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/google/go-github/v62/github"
 )
 
+type Release struct {
+	TagName string
+	Assets  []Asset
+}
+
+type Asset struct {
+	Name   string
+	URL    string
+	Digest string
+}
+
 // GitHub defines a wrapper to calling the github client
 type GitHub interface {
-	ListReleases(request *ListRequest) ([]*github.RepositoryRelease, error)
+	ListReleases(request *ListRequest) ([]*Release, error)
 }
 
 type githubClient struct {
@@ -30,39 +42,43 @@ func NewGitHubClient(token string) GitHub {
 	return &githubClient{client: client}
 }
 
-func (g *githubClient) ListReleases(request *ListRequest) ([]*github.RepositoryRelease, error) {
-	listOptions := &github.ListOptions{PerPage: 100}
-
-	// loop through all pages of releases and accumulate into the releases structure
-	releases := []*github.RepositoryRelease{}
+func (g *githubClient) ListReleases(request *ListRequest) ([]*Release, error) {
+	listOptions := &github.ListOptions{Page: 1, PerPage: 100}
+	releases := []*Release{}
 	for {
-		// fetch the page
-		releasesPage, response, err := g.client.Repositories.ListReleases(
-			context.Background(),
-			request.Owner,
-			request.Repository,
-			listOptions)
-
+		url := fmt.Sprintf("repos/%s/%s/releases?page=%d&per_page=%d",
+			request.Owner, request.Repository, listOptions.Page, listOptions.PerPage)
+		req, err := g.client.NewRequest("GET", url, nil)
 		if err != nil {
 			return nil, err
 		}
-
-		// append to all releases
-		releases = append(releases, releasesPage...)
-
-		// set the next page
-		if response.NextPage > 0 {
-			listOptions.Page = response.NextPage
-			continue
+		var page []struct {
+			TagName string `json:"tag_name"`
+			Assets  []struct {
+				Name               string `json:"name"`
+				BrowserDownloadURL string `json:"browser_download_url"`
+				Digest             string `json:"digest"`
+			} `json:"assets"`
 		}
-
-		// no more pages
-		err = response.Body.Close()
+		response, err := g.client.Do(context.Background(), req, &page)
 		if err != nil {
 			return nil, err
 		}
-		break
+		for _, release := range page {
+			entry := &Release{TagName: release.TagName}
+			for _, asset := range release.Assets {
+				entry.Assets = append(entry.Assets, Asset{
+					Name:   asset.Name,
+					URL:    asset.BrowserDownloadURL,
+					Digest: asset.Digest,
+				})
+			}
+			releases = append(releases, entry)
+		}
+		if response.NextPage == 0 {
+			break
+		}
+		listOptions.Page = response.NextPage
 	}
-
 	return releases, nil
 }

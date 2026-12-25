@@ -1,14 +1,10 @@
 package githubrelease
 
-import (
-	"github.com/google/go-github/v62/github"
-)
-
 type FakeGitHub struct {
-	Releases []*github.RepositoryRelease
+	Releases []*Release
 	Err      error
 }
 
-func (g *FakeGitHub) ListReleases(request *ListRequest) ([]*github.RepositoryRelease, error) {
+func (g *FakeGitHub) ListReleases(request *ListRequest) ([]*Release, error) {
 	return g.Releases, g.Err
 }

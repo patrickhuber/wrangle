@@ -9,6 +9,21 @@ type Resource interface {
 	Versions(currentVersion string) ([]string, error)
 }
 
+type Asset struct {
+	Name string
+	URL  string
+	Hash string
+}
+
+type VersionMetadata struct {
+	ID     string
+	Assets []Asset
+}
+
+type MetadataResource interface {
+	Metadata(version string) (*VersionMetadata, error)
+}
+
 type Config struct {
 	Name   string
 	Type   string

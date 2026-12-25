@@ -1,6 +1,8 @@
 package actions_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http/httptest"
 	"testing"
 
@@ -70,4 +72,38 @@ func TestDownload(t *testing.T) {
 	ok, err = fs.Exists(path.Join(metadata.ToolVersionPath, "test-local"))
 	require.NoError(t, err)
 	require.True(t, ok)
+}
+
+func TestDownloadRejectsHashMismatch(t *testing.T) {
+	h := host.NewTest(platform.Windows, nil, nil)
+	defer h.Close()
+
+	container := h.Container()
+	bootstrapService, err := di.Resolve[bootstrap.Service](container)
+	require.NoError(t, err)
+	require.NoError(t, bootstrapService.Execute(&bootstrap.Request{}))
+
+	p, err := di.Invoke(h.Container(), actions.NewDownloadProvider)
+	require.NoError(t, err)
+	provider := p.(actions.Provider)
+	server, err := di.Resolve[*httptest.Server](h.Container())
+	require.NoError(t, err)
+	path, err := di.Resolve[filepath.Provider](h.Container())
+	require.NoError(t, err)
+	configuration, err := di.Resolve[config.Service](h.Container())
+	require.NoError(t, err)
+	cfg, err := configuration.Get()
+	require.NoError(t, err)
+
+	sum := sha256.Sum256([]byte("different content"))
+	task := &actions.Action{
+		Type: "download",
+		Parameters: map[string]any{
+			"url":  server.URL + "/test",
+			"out":  "test-local",
+			"hash": hex.EncodeToString(sum[:]),
+		},
+	}
+	metadata := actions.NewMetadataProvider(path).Get(&cfg, "test", "1.0.0")
+	require.ErrorContains(t, provider.Execute(task, metadata), "hash mismatch")
 }
