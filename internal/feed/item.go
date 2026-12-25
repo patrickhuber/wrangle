@@ -25,9 +25,10 @@ type Platform struct {
 
 // ResourceConfig holds the resource configuration for a feed item (resource.yml)
 type ResourceConfig struct {
-	Name   string            `yaml:"name"`
-	Type   string            `yaml:"type"`
-	Source map[string]string `yaml:"source"`
+	Name       string            `yaml:"name"`
+	Type       string            `yaml:"type"`
+	PreRelease *bool             `yaml:"pre_release"`
+	Source     map[string]string `yaml:"source"`
 }
 
 // ItemResourceFile wraps ResourceConfig matching the resource.yml file format

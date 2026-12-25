@@ -15,6 +15,9 @@ import (
 )
 
 func TestVersionRepository(t *testing.T) {
+	t.Run("checks whether a version exists", func(t *testing.T) {
+		CreateTest(t).CanCheckVersionExists(t)
+	})
 	t.Run("list_all_versions", func(t *testing.T) {
 		tester := CreateTest(t)
 		tester.CanListAllVersions(t)

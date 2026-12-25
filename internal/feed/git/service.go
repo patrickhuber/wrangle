@@ -66,6 +66,10 @@ func (s *service) SaveVersion(toolName string, version string, data []byte) erro
 	return s.internal.SaveVersion(toolName, version, data)
 }
 
+func (s *service) VersionExists(toolName string, version string) (bool, error) {
+	return s.internal.VersionExists(toolName, version)
+}
+
 func (s *service) Update(request *feed.UpdateRequest) (*feed.UpdateResponse, error) {
 	response, err := s.internal.Update(request)
 	if err != nil {

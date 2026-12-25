@@ -1,7 +1,9 @@
 package git
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"reflect"
 
 	"github.com/go-git/go-billy/v5"
@@ -64,6 +66,14 @@ func (s *versionRepository) Get(name string, version string) (*toolsv1.Version, 
 		Manifest: manifest,
 	}
 	return v, nil
+}
+
+func (s *versionRepository) Exists(name string, version string) (bool, error) {
+	_, err := s.fs.Stat(s.path.Join(s.workingDirectory, name, version, "tool.yml"))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 func (s *versionRepository) GetManifest(name string, version string) (*toolsv1.Manifest, error) {

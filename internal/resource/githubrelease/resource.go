@@ -24,18 +24,17 @@ func (r *githubReleaseResource) Name() string {
 	return r.name
 }
 
-func (r *githubReleaseResource) Versions(currentVersion string) ([]string, error) {
+func (r *githubReleaseResource) Versions() ([]resource.Version, error) {
 	request := &CheckRequest{
-		Source:  r.source,
-		Version: Version{ID: currentVersion},
+		Source: r.source,
 	}
 	response, err := r.svc.Check(request)
 	if err != nil {
 		return nil, err
 	}
-	versions := []string{}
+	versions := []resource.Version{}
 	for _, v := range response.Versions {
-		versions = append(versions, v.ID)
+		versions = append(versions, resource.Version{ID: v.ID, Prerelease: v.Prerelease})
 	}
 	return versions, nil
 }

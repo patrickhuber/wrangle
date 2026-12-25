@@ -1,6 +1,7 @@
 package feed_test
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/google/go-github/v62/github"
@@ -265,6 +266,220 @@ func TestUpdateTools(t *testing.T) {
 	})
 }
 
+func TestUpdateToolsPrereleases(t *testing.T) {
+	tests := []struct {
+		name        string
+		state       string
+		setting     string
+		releases    []*github.RepositoryRelease
+		existing    map[string]string
+		wantState   string
+		wantCreated []string
+		wantMissing []string
+		wantWarning string
+	}{
+		{
+			name:  "default includes prereleases without changing latest",
+			state: "1.0.0",
+			releases: []*github.RepositoryRelease{
+				{TagName: github.String("v1.1.0")},
+				{TagName: github.String("v2.0.0-rc.1")},
+				{TagName: github.String("v1.2.0"), Prerelease: github.Bool(true)},
+			},
+			wantState:   "1.1.0",
+			wantCreated: []string{"1.1.0", "2.0.0-rc.1", "1.2.0"},
+		},
+		{
+			name:    "exclusion respects both prerelease signals and preserves existing manifests",
+			state:   "1.0.0",
+			setting: "  pre_release: false\n",
+			releases: []*github.RepositoryRelease{
+				{TagName: github.String("v1.1.0+build.1")},
+				{TagName: github.String("v2.0.0-rc.1")},
+				{TagName: github.String("v1.2.0"), Prerelease: github.Bool(true)},
+			},
+			existing:    map[string]string{"2.0.0-rc.1": "existing prerelease"},
+			wantState:   "1.1.0+build.1",
+			wantCreated: []string{"1.1.0+build.1"},
+			wantMissing: []string{"1.2.0"},
+		},
+		{
+			name:    "migrates prerelease state to an older stable release",
+			state:   "2.0.0-rc.1",
+			setting: "  pre_release: false\n",
+			releases: []*github.RepositoryRelease{
+				{TagName: github.String("v1.9.0")},
+				{TagName: github.String("v2.0.0-rc.1")},
+			},
+			wantState:   "1.9.0",
+			wantCreated: []string{"1.9.0"},
+			wantMissing: []string{"2.0.0-rc.1"},
+		},
+		{
+			name:  "migrates state flagged prerelease by github",
+			state: "2.0",
+			releases: []*github.RepositoryRelease{
+				{TagName: github.String("v1.9.0")},
+				{TagName: github.String("v2.0.0"), Prerelease: github.Bool(true)},
+			},
+			existing:    map[string]string{"2.0.0": "existing prerelease"},
+			wantState:   "1.9.0",
+			wantCreated: []string{"1.9.0"},
+		},
+		{
+			name:  "first run creates latest stable only",
+			state: "",
+			releases: []*github.RepositoryRelease{
+				{TagName: github.String("v1.0.0")},
+				{TagName: github.String("v1.1.0")},
+				{TagName: github.String("v2.0.0-rc.1")},
+			},
+			wantState:   "1.1.0",
+			wantCreated: []string{"1.1.0"},
+			wantMissing: []string{"1.0.0", "2.0.0-rc.1"},
+		},
+		{
+			name:        "prerelease-only repository leaves existing state intact",
+			state:       "2.0.0-rc.1",
+			releases:    []*github.RepositoryRelease{{TagName: github.String("v2.0.0-rc.1")}},
+			wantState:   "2.0.0-rc.1",
+			wantMissing: []string{"2.0.0-rc.1"},
+			wantWarning: "no stable matching release",
+		},
+		{
+			name:        "prerelease-only first run does not create state",
+			releases:    []*github.RepositoryRelease{{TagName: github.String("v0.0.0-alpha")}},
+			wantMissing: []string{"0.0.0-alpha"},
+			wantWarning: "no stable matching release",
+		},
+	}
+
+	testProgressAndPromotion := func(t *testing.T) {
+		h := cross.NewTest(platform.Linux, arch.AMD64)
+		fs, path := h.FS(), h.Path()
+		logger := log.Memory()
+		root := "/opt/wrangle"
+		dir := path.Join(root, "feed", "testpkg")
+		require.NoError(t, fs.MkdirAll(dir, 0755))
+		require.NoError(t, fs.WriteFile(path.Join(dir, "resource.yml"), []byte("resource:\n  name: github-release\n  type: github-release\n  source:\n    owner: test\n    repository: test\n"), 0644))
+		require.NoError(t, fs.WriteFile(path.Join(dir, "platforms.yml"), []byte("platforms: []\n"), 0644))
+		require.NoError(t, fs.WriteFile(path.Join(dir, "template.yml"), []byte("tool:\n  name: testpkg\n  version: '{{ .version }}'\n"), 0644))
+		require.NoError(t, fs.WriteFile(path.Join(dir, "state.yml"), []byte("version: 1.9.0\n"), 0644))
+		preview := &github.RepositoryRelease{TagName: github.String("v2.0.0"), Prerelease: github.Bool(true)}
+		client := &githubrelease.FakeGitHub{Releases: []*github.RepositoryRelease{
+			{TagName: github.String("v1.9.0")}, preview,
+		}}
+		provider := githubrelease.NewProviderWithClientFactory(func(string) githubrelease.GitHub { return client }, logger)
+		updater := feed.NewUpdateTools(feedfs.NewLocalServiceFactory(fs, path, logger), resource.NewFactory(provider), newInterpolator(h.Env(), configv1.Config{}), logger)
+		request := &feed.UpdateToolsRequest{Directory: root}
+
+		response, err := updater.Execute(request)
+		require.NoError(t, err)
+		require.Equal(t, 2, response.Updated) // repairs the missing stable manifest and adds the preview
+		previewPath := path.Join(dir, "2.0.0", "tool.yml")
+		require.NoError(t, fs.WriteFile(previewPath, []byte("preserve existing manifest"), 0644))
+		response, err = updater.Execute(request)
+		require.NoError(t, err)
+		require.Zero(t, response.Updated)
+
+		client.Releases = append(client.Releases, &github.RepositoryRelease{TagName: github.String("v1.9.1")})
+		response, err = updater.Execute(request)
+		require.NoError(t, err)
+		require.Equal(t, 1, response.Updated)
+		state, err := fs.ReadFile(path.Join(dir, "state.yml"))
+		require.NoError(t, err)
+		require.Contains(t, string(state), "1.9.1")
+
+		preview.Prerelease = github.Bool(false)
+		response, err = updater.Execute(request)
+		require.NoError(t, err)
+		require.Zero(t, response.Updated)
+		state, err = fs.ReadFile(path.Join(dir, "state.yml"))
+		require.NoError(t, err)
+		require.Contains(t, string(state), "2.0.0")
+		manifest, err := fs.ReadFile(previewPath)
+		require.NoError(t, err)
+		require.Equal(t, "preserve existing manifest", string(manifest))
+
+		resourcePath := path.Join(dir, "resource.yml")
+		require.NoError(t, fs.WriteFile(resourcePath, []byte("resource:\n  name: github-release\n  type: github-release\n  pre_release: false\n  source:\n    owner: test\n    repository: test\n"), 0644))
+		client.Releases = append(client.Releases,
+			&github.RepositoryRelease{TagName: github.String("v1.99.0-rc.1")},
+			&github.RepositoryRelease{TagName: github.String("v2.1.0-rc.1")},
+		)
+		response, err = updater.Execute(request)
+		require.NoError(t, err)
+		require.Zero(t, response.Updated)
+
+		require.NoError(t, fs.WriteFile(resourcePath, []byte("resource:\n  name: github-release\n  type: github-release\n  pre_release: true\n  source:\n    owner: test\n    repository: test\n"), 0644))
+		response, err = updater.Execute(request)
+		require.NoError(t, err)
+		require.Equal(t, 1, response.Updated)
+		exists, err := fs.Exists(path.Join(dir, "2.1.0-rc.1", "tool.yml"))
+		require.NoError(t, err)
+		require.True(t, exists)
+		exists, err = fs.Exists(path.Join(dir, "1.99.0-rc.1", "tool.yml"))
+		require.NoError(t, err)
+		require.False(t, exists)
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := cross.NewTest(platform.Linux, arch.AMD64)
+			fs, path := h.FS(), h.Path()
+			var logs bytes.Buffer
+			logger := log.MemoryWith(&logs, log.WithLevel(log.TraceLevel))
+			root := "/opt/wrangle"
+			dir := path.Join(root, "feed", "testpkg")
+			require.NoError(t, fs.MkdirAll(dir, 0755))
+			require.NoError(t, fs.WriteFile(path.Join(dir, "resource.yml"), []byte("resource:\n  name: github-release\n  type: github-release\n"+tt.setting+"  source:\n    owner: test\n    repository: test\n"), 0644))
+			require.NoError(t, fs.WriteFile(path.Join(dir, "platforms.yml"), []byte("platforms: []\n"), 0644))
+			require.NoError(t, fs.WriteFile(path.Join(dir, "template.yml"), []byte("tool:\n  name: testpkg\n  version: '{{ .version }}'\n"), 0644))
+			if tt.state != "" {
+				require.NoError(t, fs.WriteFile(path.Join(dir, "state.yml"), []byte("version: '"+tt.state+"'\n"), 0644))
+			}
+			for version, content := range tt.existing {
+				require.NoError(t, fs.MkdirAll(path.Join(dir, version), 0755))
+				require.NoError(t, fs.WriteFile(path.Join(dir, version, "tool.yml"), []byte(content), 0644))
+			}
+			client := &githubrelease.FakeGitHub{Releases: tt.releases}
+			provider := githubrelease.NewProviderWithClientFactory(func(string) githubrelease.GitHub { return client }, logger)
+			updater := feed.NewUpdateTools(feedfs.NewLocalServiceFactory(fs, path, logger), resource.NewFactory(provider), newInterpolator(h.Env(), configv1.Config{}), logger)
+
+			response, err := updater.Execute(&feed.UpdateToolsRequest{Directory: root})
+			require.NoError(t, err)
+			require.Equal(t, len(tt.wantCreated), response.Updated)
+			stateExists, err := fs.Exists(path.Join(dir, "state.yml"))
+			require.NoError(t, err)
+			require.Equal(t, tt.wantState != "", stateExists)
+			if tt.wantState != "" {
+				state, err := fs.ReadFile(path.Join(dir, "state.yml"))
+				require.NoError(t, err)
+				require.Contains(t, string(state), tt.wantState)
+			}
+			for _, version := range tt.wantCreated {
+				manifest, err := fs.ReadFile(path.Join(dir, version, "tool.yml"))
+				require.NoError(t, err)
+				require.Contains(t, string(manifest), version)
+			}
+			for _, version := range tt.wantMissing {
+				exists, err := fs.Exists(path.Join(dir, version, "tool.yml"))
+				require.NoError(t, err)
+				require.False(t, exists, version)
+			}
+			for version, content := range tt.existing {
+				manifest, err := fs.ReadFile(path.Join(dir, version, "tool.yml"))
+				require.NoError(t, err)
+				require.Equal(t, content, string(manifest))
+			}
+			if tt.wantWarning != "" {
+				require.Contains(t, logs.String(), tt.wantWarning)
+			}
+		})
+	}
+	t.Run("progress and promotion", testProgressAndPromotion)
+}
+
 func newInterpolator(environment env.Environment, cfg configv1.Config) interpolate.Service {
 	configuration := config.NewMock(cfg)
 	registry := vaults.NewRegistry([]vaults.Factory{
@@ -293,6 +508,6 @@ func (fakeResource) Name() string {
 	return "test-resource"
 }
 
-func (fakeResource) Versions(string) ([]string, error) {
-	return []string{"1.0.0", "1.1.0"}, nil
+func (fakeResource) Versions() ([]resource.Version, error) {
+	return []resource.Version{{ID: "1.0.0"}, {ID: "1.1.0"}}, nil
 }
