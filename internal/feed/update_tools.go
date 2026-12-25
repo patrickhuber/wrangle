@@ -159,7 +159,7 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 
 	// A prerelease state is not a suitable lower bound when migrating to stable state.
 	lowerBound := currentSemver
-	if currentPrerelease {
+	if currentPrerelease && latestSemver.LessThan(currentSemver) {
 		lowerBound = latestSemver
 	}
 	includePrereleases := item.Resource.PreRelease == nil || *item.Resource.PreRelease
