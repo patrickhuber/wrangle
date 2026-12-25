@@ -13,10 +13,10 @@ import (
 
 func TestService(t *testing.T) {
 	setup := func(versions []string) githubrelease.Service {
-		releases := []*github.RepositoryRelease{}
+		releases := []*githubrelease.Release{}
 		for i := range versions {
 			version := versions[i]
-			releases = append(releases, &github.RepositoryRelease{TagName: &version})
+			releases = append(releases, &githubrelease.Release{TagName: version})
 		}
 		client := &githubrelease.FakeGitHub{Releases: releases}
 		return githubrelease.NewService(client, log.Memory())

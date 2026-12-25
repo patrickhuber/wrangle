@@ -1,10 +1,13 @@
 package actions
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"net/http"
 	"path"
+	"strings"
 
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/patrickhuber/go-cross/filepath"
@@ -19,8 +22,9 @@ type Download struct {
 
 // DownloadDetails define the details for the download
 type DownloadDetails struct {
-	URL string `yaml:"url"`
-	Out string `yaml:"out"`
+	URL  string `yaml:"url"`
+	Out  string `yaml:"out"`
+	Hash string `yaml:"hash"`
 }
 
 type downloadProvider struct {
@@ -51,8 +55,9 @@ func (p *downloadProvider) Decode(object any) (*Action, error) {
 	return &Action{
 		Type: p.name,
 		Parameters: map[string]any{
-			"url": download.Details.URL,
-			"out": download.Details.Out,
+			"url":  download.Details.URL,
+			"out":  download.Details.Out,
+			"hash": download.Details.Hash,
 		},
 	}, nil
 }
@@ -67,9 +72,14 @@ func (p *downloadProvider) Encode(tsk *Action) (*Download, error) {
 	if err != nil {
 		return nil, err
 	}
+	hash, _, err := tsk.GetOptionalStringParameter("hash")
+	if err != nil {
+		return nil, err
+	}
 	download.Details = &DownloadDetails{
-		URL: url,
-		Out: out,
+		URL:  url,
+		Out:  out,
+		Hash: hash,
 	}
 	return download, nil
 }
@@ -128,13 +138,24 @@ func (p *downloadProvider) execute(download *Download, ctx *Metadata) error {
 	defer checkClose(file, &err)
 
 	// Write the body to file
+	hasher := sha256.New()
 	var written int64
-	written, err = io.Copy(file, resp.Body)
+	written, err = io.Copy(io.MultiWriter(file, hasher), resp.Body)
 	if err != nil {
 		return err
 	}
 	if written == 0 {
 		return fmt.Errorf("zero bytes written to %s", out)
+	}
+	if expected := strings.TrimPrefix(strings.TrimSpace(download.Details.Hash), "sha256:"); expected != "" {
+		actual := hex.EncodeToString(hasher.Sum(nil))
+		if !strings.EqualFold(expected, actual) {
+			if removeErr := p.fs.Remove(out); removeErr != nil {
+				return fmt.Errorf("hash mismatch for %s: expected sha256:%s, got sha256:%s; remove invalid file: %w",
+					out, expected, actual, removeErr)
+			}
+			return fmt.Errorf("hash mismatch for %s: expected sha256:%s, got sha256:%s", out, expected, actual)
+		}
 	}
 	p.logger.Debugf("%d bytes written to %s", written, out)
 	return err

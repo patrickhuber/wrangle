@@ -10,6 +10,7 @@ import (
 	"github.com/patrickhuber/go-log"
 	"github.com/patrickhuber/wrangle/internal/interpolate"
 	"github.com/patrickhuber/wrangle/internal/resource"
+	"gopkg.in/yaml.v3"
 )
 
 // UpdateToolsRequest contains options for the feed update command
@@ -104,7 +105,7 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 		return 0, fmt.Errorf("interpolate resource source for %s: %w", item.Tool.Name, err)
 	}
 
-	resource, err := u.resourceFactory.Create(resource.Config{
+	sourceResource, err := u.resourceFactory.Create(resource.Config{
 		Name:   item.Resource.Name,
 		Type:   item.Resource.Type,
 		Source: source,
@@ -113,7 +114,7 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 		return 0, fmt.Errorf("create resource for %s: %w", item.Tool.Name, err)
 	}
 
-	versions, err := resource.Versions(currentVersion)
+	versions, err := sourceResource.Versions(currentVersion)
 	if err != nil {
 		return 0, fmt.Errorf("error checking versions for %s: %w", item.Tool.Name, err)
 	}
@@ -147,10 +148,21 @@ func (u *updateTools) updateItem(feedSvc Service, item *Item) (int, error) {
 
 	// render and save each new version
 	platformData := toPlatformData(item.Platforms)
+	metadataResource, hasMetadata := sourceResource.(resource.MetadataResource)
 	for _, version := range newVersions {
 		rendered, err := renderTemplate(item.Template, version, platformData)
 		if err != nil {
 			return 0, fmt.Errorf("error rendering template for %s@%s: %w", item.Tool.Name, version, err)
+		}
+		if hasMetadata {
+			metadata, err := metadataResource.Metadata(version)
+			if err != nil {
+				return 0, fmt.Errorf("get release metadata for %s@%s: %w", item.Tool.Name, version, err)
+			}
+			rendered, err = addAssetHashes(rendered, metadata)
+			if err != nil {
+				return 0, fmt.Errorf("add asset hashes for %s@%s: %w", item.Tool.Name, version, err)
+			}
 		}
 		if err := feedSvc.SaveVersion(item.Tool.Name, version, rendered); err != nil {
 			return 0, fmt.Errorf("error saving version %s@%s: %w", item.Tool.Name, version, err)
@@ -243,4 +255,54 @@ func renderTemplate(templateStr string, version string, platforms []map[string]a
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+func addAssetHashes(data []byte, metadata *resource.VersionMetadata) ([]byte, error) {
+	if metadata == nil || len(metadata.Assets) == 0 {
+		return data, nil
+	}
+
+	var manifest map[string]any
+	if err := yaml.Unmarshal(data, &manifest); err != nil {
+		return nil, err
+	}
+	tool, ok := manifest["tool"].(map[string]any)
+	if !ok {
+		return data, nil
+	}
+	targets, ok := tool["targets"].([]any)
+	if !ok {
+		return data, nil
+	}
+	for _, targetValue := range targets {
+		target, ok := targetValue.(map[string]any)
+		if !ok {
+			continue
+		}
+		steps, ok := target["steps"].([]any)
+		if !ok {
+			continue
+		}
+		for _, stepValue := range steps {
+			step, ok := stepValue.(map[string]any)
+			if !ok || step["action"] != "download" {
+				continue
+			}
+			with, ok := step["with"].(map[string]any)
+			if !ok {
+				continue
+			}
+			url, ok := with["url"].(string)
+			if !ok {
+				continue
+			}
+			for _, asset := range metadata.Assets {
+				if asset.URL == url && asset.Hash != "" {
+					with["hash"] = asset.Hash
+					break
+				}
+			}
+		}
+	}
+	return yaml.Marshal(manifest)
 }

@@ -3,7 +3,6 @@ package githubrelease_test
 import (
 	"testing"
 
-	"github.com/google/go-github/v62/github"
 	"github.com/patrickhuber/go-log"
 	"github.com/patrickhuber/wrangle/internal/resource"
 	"github.com/patrickhuber/wrangle/internal/resource/githubrelease"
@@ -81,9 +80,9 @@ func TestProviderAcceptsLegacyVersionRegex(t *testing.T) {
 	second := "2.0.0"
 	provider := githubrelease.NewProviderWithClientFactory(func(string) githubrelease.GitHub {
 		return &githubrelease.FakeGitHub{
-			Releases: []*github.RepositoryRelease{
-				{TagName: &first},
-				{TagName: &second},
+			Releases: []*githubrelease.Release{
+				{TagName: first},
+				{TagName: second},
 			},
 		}
 	}, log.Memory())

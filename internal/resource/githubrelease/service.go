@@ -83,11 +83,11 @@ func (s *service) Check(request *CheckRequest) (*CheckResponse, error) {
 	// iterate over the releases, convert to versions
 	// once converted, check if it is greater than the request version
 	for _, release := range githubReleases {
-		if release.TagName == nil {
+		if release.TagName == "" {
 			continue
 		}
 
-		releaseVersionString := *release.TagName
+		releaseVersionString := release.TagName
 		if !re.MatchString(releaseVersionString) {
 			continue
 		}
@@ -113,7 +113,7 @@ func (s *service) Check(request *CheckRequest) (*CheckResponse, error) {
 			continue
 		}
 
-		version := &Version{ID: versionID}
+		version := &Version{ID: versionID, Assets: release.Assets}
 		versions = append(versions, version)
 	}
 
